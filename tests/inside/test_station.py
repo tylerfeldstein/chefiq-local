@@ -22,7 +22,7 @@ BASE = probes.key_of(STATION)
 
 class Stations(House):
     async def asyncSetUp(self):
-        for name, value in (("FIRST", 0.05), ("LONGEST", 0.2), ("PATIENCE", 1), ("PRESSED", 3)):
+        for name, value in (("FIRST", 0.05), ("LONGEST", 0.2), ("PATIENCE", 1), ("PRESSED", 3), ("SETTLED", 0.1)):
             patch = mock.patch.object(station, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -223,6 +223,19 @@ class Stations(House):
         self.assertEqual([line.split(":", 2)[2] for line in log.output], ["The base station iQ Sense 100 is not connected. Home Assistant connects again when it is heard", "The base station iQ Sense 100 is connected again"])
         await self.until(lambda: self.base.link.told)
         self.report()
+        self.assertEqual(self.complaints(), [])
+
+    async def test_it_hangs_up_a_few_times_after_it_was_switched_on(self):
+        """As the real one does. Nobody hears of a connection that does not hold."""
+        await self.taken(ONE)
+        await self.paired()
+        self.base.switch(False)
+        await self.until(lambda: not self.now()["connected"])
+        changes, self.base.tries, self.base.hangs_up = [], 0, 3
+        with mock.patch.object(self.stove.stations[BASE], "_changed", lambda: changes.append(self.stove.stations[BASE].connected)):
+            self.base.switch(True)
+            await self.until(lambda: changes)
+        self.assertEqual((changes, self.base.tries, self.base.hangs_up), ([True], 4, 0))
         self.assertEqual(self.complaints(), [])
 
     async def cooks(self, seconds):

@@ -25,6 +25,7 @@ class Station:
         self.on, self.opened, self.link = True, None, None
         self.bonds = set()          # the receivers that it lets in at any time
         self.fails = 0              # so many of the next connections break off
+        self.hangs_up = 0           # and after so many it hangs up at once, as the real one does when it was just switched on
         self.reports, self.tries, self.read = [], 0, []
         self.sleeps, self.connected = SLEEPS, None   # when it switches itself off, and when somebody connected last
 
@@ -119,6 +120,9 @@ class Client(BaseBleakClient):
     async def start_notify(self, characteristic, callback, **more):
         self._knows()
         self.told = callback
+        if self.station.hangs_up:
+            self.station.hangs_up -= 1
+            asyncio.get_running_loop().call_later(0.02, self.lost)
 
     async def stop_notify(self, characteristic):
         self.told = None

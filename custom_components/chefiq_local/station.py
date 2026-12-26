@@ -5,7 +5,7 @@ It gives a bond for about a minute after its power button was pressed twice; bef
 is let in at any time. While Home Assistant is connected the station does not broadcast, so no phone reaches it over Bluetooth.
 
 It switches itself off 20 minutes after somebody connected, also while the connection stands and the probes are out (seen on one device). A new
-connection begins the 20 minutes again. So while a probe is out of its dock the connection is made anew before that. With all of them in their
+connection begins the 20 minutes again, and right after it was switched on it hangs up a few times within seconds. So while a probe is out of its dock the connection is made anew before that. With all of them in their
 docks it is left alone and may switch itself off; its power button switches it on again.
 
 Only two things of it are used: the list of its probes and their reports. Nothing is written to it, and what it knows about the Wi-Fi and the
@@ -46,6 +46,7 @@ BOND = 50             # seconds. It lets somebody in for about a minute
 TRIES = 6             # some connections fail at the first try
 FIRST, LONGEST = 5, 60   # seconds between two tries to connect again
 PATIENCE = 300        # seconds until one that nobody hears is tried all the same
+SETTLED = 5           # seconds that a connection has to hold before anybody hears of it
 STEADY = 60           # a connection that held so long was a good one
 STUCK = 900           # seconds in which it was heard and no connection came about
 HANG_UP = 15          # seconds for saying goodbye
@@ -278,11 +279,15 @@ class Station:
         client = await connector.establish_connection(connector.BleakClientWithServiceCache, device, self.name, lambda _: gone.set(), max_attempts=3)
         try:
             await client.start_notify(REPORTS, lambda _, message: self._reported(message))
-            self._here(True)
             self._sounds.clear()   # from now on it does not broadcast until the end
             with suppress(BleakError):   # without the list, the reports tell which probes it has, only later
                 for one in report.read(await client.read_gatt_char(PROBES)):
                     self.members.setdefault(one.address, None)
+            with suppress(TimeoutError):   # what it reports counts from the beginning
+                async with asyncio.timeout(SETTLED):
+                    await gone.wait()
+                raise BleakError("It hung up again at once")
+            self._here(True)
             wait = RENEW
             while True:
                 try:
