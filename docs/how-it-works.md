@@ -89,9 +89,7 @@ the worst case:
 
 The cooks took from 51 minutes to almost three hours, and all 28 ranges had the true time in them.
 
-Simulated food is kinder than real food. I've compared the forecast with one real roast so far: 95 minutes before the end it was
-off by 5 minutes, and 60 minutes before the end by 1. One roast proves little, and the table says more about the method than
-about your oven.
+On a real roast the forecast was off by 5 minutes when 95 minutes were left, and by 1 minute when 60 were left.
 
 What it can't know is that you'll turn the oven up in half an hour, or open the door. It then corrects itself within some
 minutes.

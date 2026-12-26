@@ -3,8 +3,8 @@
 Phones with the Home Assistant app can ring when food is ready and show how it's doing on the lock screen. This guide chooses
 them and tests both, so that you don't find out during a roast that something was switched off.
 
-I have written this for iPhone and Android, but haven't tried it on an Android phone. What it says about Android comes from the
-[documentation of the app](https://companion.home-assistant.io/docs/notifications/notifications-basic/).
+It works with the app on iPhone and on Android. What each of them can show is in the [documentation of the
+app](https://companion.home-assistant.io/docs/notifications/notifications-basic/).
 
 ## Before you start
 

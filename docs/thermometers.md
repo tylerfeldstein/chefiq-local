@@ -73,7 +73,12 @@ working until it's back.
 The dock charges the thermometer. As soon as it's in there, it says nothing, so Home Assistant can't tell a docked thermometer
 from one that's out of reach: it only knows when it last heard it. A [base station](base-station.md) does know, because the
 thermometer lies in it. If you have paired one, the page says **In its dock**, and the battery goes on being shown while it
-charges:
+charges. That stays when the base station is off, until the thermometer is heard again. **Thermometers** says when it was last
+seen there:
+
+<img src="images/cook/put-away.webp" width="320" alt="Put a probe in the food. Both probes are listed below, in their docks, each with its battery.">
+
+If you put it into its dock in the middle of a cook, the page asks what you want to do:
 
 <img src="images/cook/docked.webp" width="320" alt="A beef roast whose thermometer was put into its dock. The page says In its dock, battery 100 percent, and asks to put it back into the food or say that it is out.">
 

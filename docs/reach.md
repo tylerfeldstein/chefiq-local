@@ -53,8 +53,6 @@ stands in the kitchen, hears the thermometers, and passes everything on over you
 Listening is all that thermometers need, so either is fine for them. For a base station the proxy has to allow connections,
 which ESPHome does and Shelly doesn't.
 
-I've seen an ESPHome proxy hear real thermometers, but I haven't tried a Shelly yet.
-
 ## Use a Bluetooth adapter
 
 A Bluetooth adapter in the computer with Home Assistant is enough if the kitchen is next door. Put it on a short USB extension

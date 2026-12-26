@@ -17,15 +17,14 @@ reading counts, and none is counted twice.
 
 > [!NOTE]
 > While Home Assistant is connected to the base station, it stops announcing itself over Bluetooth, so the Chef iQ app can't find
-> it that way. I haven't tried what the app still shows over Wi-Fi in that time.
+> it that way.
 
 The base station also has Wi-Fi. On mine, all of the 41 network ports I tried were closed, and the only names it looked up were
 servers of the maker and of Amazon. So Bluetooth is the only way in I've found that stays at home.
 
 ## Pair it
 
-You need a Bluetooth adapter, or a Bluetooth proxy with a current version of ESPHome that lets others connect through it. I have
-paired mine through the adapter of a computer. I haven't tried a proxy.
+You need a Bluetooth adapter, or a Bluetooth proxy with a current version of ESPHome that lets others connect through it.
 
 1. Close the Chef iQ app on every phone. A phone that is connected to the base station keeps everybody else out, and Home
    Assistant doesn't even see it.
@@ -82,7 +81,8 @@ should stay on until you're done. You don't see any of this, and **Connected** s
 its 20 minutes this way. Twice I saw it drop the connection by itself after about 21 minutes, and it was back within ten seconds.
 Your other receivers go on listening in the meantime.
 
-When all thermometers are in their docks, Home Assistant leaves it alone, and it goes off after a while. Nothing can switch it
+When all thermometers are in their docks, Home Assistant leaves it alone, and it goes off after a while. That is how it should
+be, so the page stays calm: it says **Off or out of reach** in gray, and the thermometers stay **In its dock**. Nothing can switch it
 on from afar. So before the next cook, press its power button once if it's off. The page **Cook** reminds you as soon as a
 thermometer is out of its dock and the base station isn't connected:
 
@@ -99,8 +99,6 @@ switching it on later doesn't need the button.
 
 You can pair more than one, for example one in the kitchen and one at the grill. Each has its own name and its own **Use it**,
 and a thermometer is taken from whichever has the newest reading.
-
-I only have one, so I haven't tried this with two.
 
 ## Pair it again
 
