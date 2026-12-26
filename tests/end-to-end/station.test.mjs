@@ -38,7 +38,7 @@ test("it is paired in Settings, with its button", async () => {
 test("a probe that no receiver reaches is heard through it", async () => {
   await simulate("set", { name: "Probe 2", far: true, radius: 3, oven: 325 });
   await until(() => page.probe(KEY2).reach.length === 1 && page.probe(KEY2).reach[0].kind === "station" && !page.probe(KEY2).quiet && page.probe(KEY2).air > 100, 60, "only the station to hear it");
-  assert.equal(page.probe(KEY2).via, station().name);
+  await until(() => page.probe(KEY2).via === station().name, 20, "the next reading that is kept to say so");
   assert.equal(page.probe(KEY2).docked, false);
   await say("start", { probe: KEY2, food: "ham", alert: 150 });
   const rows = page.trails[KEY2].map((r) => r[0]);
