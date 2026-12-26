@@ -28,7 +28,7 @@ def dump(stove):
             "receivers": [{"kind": r["kind"], "active": r["active"]} for r in receivers], "problem": radio.problem(),
             "stations": [{"signal": s["signal"], "age": s["age"], "pairing": s["pairing"], "ours": s["key"] is not None} for s in radio.say()["stations"]],
             "paired_stations": [{"use": one.use, "connected": one.connected, "since": round(stove.hass.loop.time() - one.since), "last_heard": one.heard and round(one.heard), "signal": one.signal,
-                                 "probes": len(one.members), "failures": one.failures, "last_failure": one.trouble,
+                                 "probes": len(one.members), "reports": one.came, "understood": one.understood, "failures": one.failures, "last_failure": one.trouble,
                                  "not_understood": [{"tag": f"0x{tag:04x}", "type": kind, "length": length} for tag, kind, length in sorted(one.unknown)]} for one in stove.stations.values()],
             "forecast_seconds": stove.took and round(stove.took, 2), "issues": sorted({name.rsplit("_", 1)[0] if name.startswith(("phone_gone_", "unknown_packets_", "station_stuck_")) else name for name in stove.troubles}),
             "failing": sorted({what.split()[0] for what in stove.logged}), "probes": probes}

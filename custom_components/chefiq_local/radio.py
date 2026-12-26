@@ -221,7 +221,7 @@ class Radio:
     def passed_on(self, relay, report):
         """What a base station says of a probe goes the same way as what the probe says itself."""
         voice = self.voices.setdefault(report.address, Voice(report.address))
-        voice.at, voice.name, voice.number, voice.dock = time.time(), report.name or voice.name, report.number, relay.address if report.docked else None
+        voice.at, voice.name, voice.number, voice.dock = time.time(), report.name or voice.name, report.number or voice.number, relay.address if report.docked else None
         voice.air, voice.tips = report.air, report.tips
         if not report.docked and report.signal is not None:
             voice.through[relay.address] = voice.at, report.signal

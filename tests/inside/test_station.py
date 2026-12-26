@@ -438,7 +438,9 @@ class Stations(House):
         self.report()
         self.report(docked=True)
         report = await async_get_config_entry_diagnostics(self.hass, self.entry)
-        self.assertEqual((report["paired_stations"][0]["probes"], report["paired_stations"][0]["not_understood"]), (1, [{"tag": "0x001d", "type": 1, "length": 1}]))
+        said = report["paired_stations"][0]
+        self.assertEqual((said["probes"], [one["tag"] for one in said["not_understood"]]), (1, ["0x0012", "0x001d", "0x0026", "0x0027"]))
+        self.assertTrue(said["reports"] == said["understood"] > 0)
         text = json.dumps(report).lower()
         for secret in (ONE, STATION, KEY1, BASE, "invented", "iq sense", "kitchen"):
             self.assertNotIn(secret.lower(), text)

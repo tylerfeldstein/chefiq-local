@@ -141,6 +141,7 @@ A report is a row of entries. Each has a tag (2 bytes), a type (1 byte), the len
 
 | Type | Value |
 |---|---|
+| `00` | Yes or no, 1 or 0 |
 | `01`, `02`, `04` | Whole number |
 | `06` | Time in Unix seconds |
 | `09` | Floating point number with 32 bits |
@@ -153,7 +154,7 @@ These tags are known. Temperatures here are in °F, unlike in the broadcasts.
 |---|---|
 | `0x0010` | Address of the thermometer |
 | `0x0000` | Time of the reading, by the clock of the base station |
-| `0x0019` | The printed number |
+| `0x0019` | The printed number. It can be 0 while the thermometer is out of its dock. |
 | `0x0017` | Its name |
 | `0x0018` | Has been 1 in every report. The integration takes it to mean that the base station hears the thermometer itself. |
 | `0x0020` | 1 out of the dock, 0 in the dock |

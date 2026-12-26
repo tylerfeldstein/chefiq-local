@@ -56,7 +56,7 @@ def report(address, number, tips, air, docked=False, moment=0, signal=-45, batte
     def number_of(value):
         return struct.pack("<f", float("nan") if value is None else value)
     food = min((t for t in tips if t is not None), default=None)
-    rows = [(0x19, 1, bytes([number])), (0x10, 0x0D, _address(address)), (0x15, 0x0B, b"INVENTED"), (0x17, 0x0B, f"Probe {number}".encode()), (0x18, 1, bytes([linked])), (0x20, 1, bytes([not docked])),
-            (0x00, 6, struct.pack("<I", moment)), (0x21, 1, struct.pack("b", signal)), (0x22, 1, bytes([battery])), (0x23, 9, number_of(chip)), (0x24, 9, number_of(food)), (0x25, 9, number_of(air)),
-            *((0x28 + i, 9, number_of(tip)) for i, tip in enumerate(tips)), (0x2C, 9, number_of(air)), (0x1D, 1, b"\x07")]
+    rows = [(0x10, 0x0D, _address(address)), (0x19, 2, bytes([number])), (0x15, 0x0B, b"INVENTED"), (0x17, 0x0B, f"Probe {number}".encode()), (0x18, 0, bytes([linked])), (0x1D, 0, b"\x01"),
+            (0x20, 0, bytes([not docked])), (0x12, 2, b"\x01"), (0x00, 6, struct.pack("<I", moment)), (0x21, 1, struct.pack("b", signal)), (0x22, 2, bytes([battery])), (0x23, 9, number_of(chip)),
+            (0x24, 9, number_of(food)), (0x25, 9, number_of(air)), (0x26, 0, b"\0"), (0x27, 0, b"\0"), *((0x28 + i, 9, number_of(tip)) for i, tip in enumerate(tips)), (0x2C, 9, number_of(air))]
     return b"".join(struct.pack("<HBB", tag, kind, len(value)) + value for tag, kind, value in rows)

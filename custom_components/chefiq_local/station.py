@@ -177,6 +177,7 @@ class Station:
         self.source = self.signal = None      # the receiver that hears it or is connected to it, and how well that one heard it last
         self.members = {}                     # address of a probe -> the time in its last report
         self.reported = 0                     # when the last one came
+        self.came = self.understood = 0       # how many reports: a firmware that speaks in another way is seen by it
         self.out = -IN_USE                    # when one was last out of its dock, in the loop's time
         self.unknown = set()                  # what nobody understands: (tag, type, length)
         self.failures, self.trouble = 0, None   # in a row, and what kind the last one was
@@ -325,8 +326,9 @@ class Station:
 
     @callback
     def _reported(self, message):
-        self.reported = time.time()
+        self.reported, self.came = time.time(), self.came + 1
         for one in report.read(message):
+            self.understood += 1
             self.unknown |= one.unknown
             if not one.time or self.members.get(one.address) != one.time:   # the same time once more is nothing new
                 self.members[one.address] = one.time

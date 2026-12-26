@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import math
 import struct
 
-BYTES, UNSIGNED, TIME, FLOAT, TEXT, ADDRESS = (1, 2), 4, 6, 9, 0x0B, 0x0D       # the types
+BYTES, UNSIGNED, TIME, FLOAT, TEXT, ADDRESS = (0, 1, 2), 4, 6, 9, 0x0B, 0x0D    # the types. 0 is yes or no
 WHO, WHEN, LINKED, NUMBER, NAME, OUT, SIGNAL, BATTERY, CHIP, FOOD, AIR = 0x10, 0x00, 0x18, 0x19, 0x17, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25   # the tags
 TIPS = (0x28, 0x29, 0x2A, 0x2B)
 IDLE = {0x2C, 0x14, 0x13}     # understood too, but not used: the air once more, and the versions of the probe
