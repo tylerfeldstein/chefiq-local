@@ -445,7 +445,7 @@ class Stove:
             self.trouble(f"unknown_packets_{key}", bool(voice and voice.unknown_since and now - voice.unknown_since > UNKNOWN), "unknown_packets", {"name": probe.name},
                          learn_more_url=f"{DOCS}developers/protocol.md")
         for key, one in self.stations.items():
-            self.trouble(f"station_stuck_{key}", one.stuck(), "station_stuck", {"name": one.name}, learn_more_url=f"{DOCS}reach.md")
+            self.trouble(f"station_stuck_{key}", one.stuck(), "station_stuck", {"name": one.name}, learn_more_url=f"{DOCS}troubleshooting.md#a-paired-base-station-doesnt-connect")
 
     @callback
     def trouble(self, name, there, key=None, words=None, fixable=False, data=None, learn_more_url=None):

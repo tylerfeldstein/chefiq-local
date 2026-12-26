@@ -1,8 +1,8 @@
 """Chef iQ (local): cooks with the wireless thermometers of Chef iQ, without an account and without a cloud.
 
 The probes say their temperatures aloud over Bluetooth about every second, to anybody. Home Assistant hears them with every receiver it
-has, and chefiq-ble, the library of its own Chef iQ integration, reads them. So there is no pairing: a probe is taken in, not connected to. Only a base station, which can pass on what the
-probes say, is paired (station.py).
+has, and chefiq-ble, the library of its own Chef iQ integration, reads them. So there is no pairing: a probe is taken in, not connected
+to. Only a base station, which can pass on what the probes say, is paired (station.py).
 
 radio.py hears the probes, kitchen.py follows the cooks, forecast.py says when they are done, alerts.py writes to the phones, stove.py brings
 them together. The page is in frontend/ and speaks with commands.py.
