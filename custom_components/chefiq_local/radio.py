@@ -140,11 +140,9 @@ class Voice:
             self.by[info.source] = (now, info.rssi)
 
     def best(self, now):
-        """The receiver that hears it best, and how well. A base station only counts when no receiver hears the probe itself."""
-        for ways in (self.by, self.through):
-            if fresh := {source: signal for source, (at, signal) in ways.items() if now - at <= FORGET}:
-                return max(fresh.items(), key=lambda s: s[1])
-        return None, None
+        """Who hears it best, and how well. It is only for showing: a reading counts, whoever delivers it."""
+        fresh = {source: signal for source, (at, signal) in (self.by | self.through).items() if now - at <= FORGET}
+        return max(fresh.items(), key=lambda s: s[1]) if fresh else (None, None)
 
     def suggests(self):
         return {"number": self.number or number_in(self.name), "name": self.name} if self.name else None

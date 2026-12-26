@@ -23,6 +23,16 @@ closer to zero is better:
 One reading every 15 seconds is enough for the page, and the thermometer sends one every second. So a weak signal is fine as
 long as it doesn't get worse.
 
+## Carry it from room to room
+
+You don't choose a receiver. Every Bluetooth adapter, every proxy and every paired base station listens at the same time, and a
+reading counts whoever delivers it. If you carry a thermometer from the kitchen to the office, the receiver there goes on where
+the others stop, and the curve has no hole as long as one of them hears it. A receiver that you add to Home Assistant later joins
+in by itself.
+
+The page names the one that heard it best in the last 30 seconds. So after a walk the name can lag behind a little, but the
+readings don't.
+
 ## Keep the end free
 
 The antenna is in the end of the thermometer that you hold. Food may be wrapped in foil, but that end has to stay outside, and
@@ -42,8 +52,7 @@ stands in the kitchen, hears the thermometers, and passes everything on over you
 Listening is all that thermometers need, so either is fine for them. For a base station the proxy has to allow connections,
 which ESPHome does and Shelly doesn't.
 
-I haven't tried a proxy with real thermometers yet. The integration takes what Home Assistant hears and doesn't care where it
-comes from, so I expect it to work, and I'd like to know if it does.
+I've seen an ESPHome proxy hear real thermometers, but I haven't tried a Shelly yet.
 
 ## Use a Bluetooth adapter
 

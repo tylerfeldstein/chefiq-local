@@ -134,7 +134,7 @@ class Stations(House):
         await self.say(tips=(120, 122, 130, 150), air=300, signal=-90)
         rows = len(self.stove.kitchen.probes[KEY1].trail)
         self.report(signal=-45)
-        self.assertEqual((len(self.stove.kitchen.probes[KEY1].trail), self.probe()["signal"], self.probe()["via"]), (rows, -90, "Kitchen"))   # what is heard directly comes first
+        self.assertEqual((len(self.stove.kitchen.probes[KEY1].trail), self.probe()["signal"], self.probe()["via"]), (rows, -45, "iQ Sense 100"))   # the one that hears it best is shown
         self.assertEqual([(r["name"], r["signal"], r["kind"]) for r in self.probe()["reach"]], [("iQ Sense 100", -45, "station"), ("Kitchen", -90, "proxy")])
         self.later += 60
         self.report(tips=(140, 142, 150, 170), signal=-45)
@@ -144,6 +144,35 @@ class Stations(House):
         probe = self.stove.kitchen.probes[KEY1]
         self.assertEqual((len(probe.trail), probe.trail[-1][1:], self.probe()["signal"], self.probe()["via"]), (rows + 1, [300, 140, 142, 150, 170], -45, "iQ Sense 100"))
         self.assertEqual((probe.facts["protocol"], probe.facts["sensors"]), ("5.0.0", 4))   # the station does not say these
+        self.assertEqual(self.complaints(), [])
+
+    async def test_a_walk_from_the_kitchen_to_the_office(self):
+        """Whoever hears it delivers, at once, and the curve has no hole. The receiver in the office is set up when the cook is already running."""
+        await self.taken(ONE)
+        await self.paired()
+        await self.browser().do("start", probe=KEY1, food="beef-roast", alert=125, phones=[])
+        trail, via = self.stove.kitchen.probes[KEY1].trail, []
+        begin = len(trail)
+
+        async def walk(seconds, *speaks):
+            for _ in range(0, seconds, 5):
+                self.later += 5
+                for speak in speaks:
+                    speak()
+                await self.settle()
+                self.stove.tick()
+                via.append(self.probe()["via"])
+        message = packets.temperatures(5, ONE, 72, (72, 73, 74, 75))
+        await walk(120, lambda: self.report(tips=(72, 73, 74, 75), air=72, signal=-45), lambda: self.receiver.say(ONE, message, signal=-60))
+        office = Receiver("Office", 2)
+        self.addCleanup(receive(self.hass, office))
+        await walk(60, lambda: self.receiver.say(ONE, message, signal=-75), lambda: office.say(ONE, message, signal=-94))
+        await walk(120, lambda: office.say(ONE, message, signal=-94))   # it hears it badly, and the others were much better: it still delivers
+        await walk(60, lambda: self.report(tips=(72, 73, 74, 75), air=72, signal=-45))
+        gaps = [b[0] - a[0] for a, b in zip(trail[begin:], trail[begin + 1:])]
+        self.assertLessEqual(max(gaps), 20)
+        self.assertGreater(len(gaps), 15)
+        self.assertEqual([name for name, before in zip(via, [None, *via]) if name != before], ["iQ Sense 100", "Kitchen", "Office", "iQ Sense 100"])
         self.assertEqual(self.complaints(), [])
 
     async def test_a_cook_that_only_the_station_hears(self):
