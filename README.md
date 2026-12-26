@@ -18,9 +18,9 @@ far the food is, when it will be ready, and how much warmer it still gets on the
 The food in the picture is simulated. The page is the real one.
 
 > [!IMPORTANT]
-> This is new. The way it reads the thermometers was checked on two real ones (CQ60) and on one base station, but the
-> integration itself has so far only run against simulated devices. [What has been tested](#does-it-work-with-my-thermometer) is
-> listed below, so please don't trust a holiday roast to it alone the first time.
+> This is new. It has been set up with two real thermometers (CQ60) and one real base station, but it hasn't followed a real
+> roast yet. [What has been tested](#does-it-work-with-my-thermometer) is listed below, so please don't trust a holiday roast to
+> it alone the first time.
 
 ## What you get
 
@@ -98,10 +98,10 @@ You need Home Assistant 2026.12 or later, and something in it that hears Bluetoo
 
 | Device | What it says | Tested |
 |---|---|---|
-| Chef iQ CQ60, protocol 5 | Middle, air, four sensors, battery | The packets of two real ones were read during a real roast, by another program made from the same facts. This integration has only seen simulated ones. |
+| Chef iQ CQ60, protocol 5 | Middle, air, four sensors, battery | Two real ones were found, added and read by this integration, lying on a counter. Their packets were also read during a real roast, by the program that it grew out of. |
 | Older ones, protocol 4 | Three sensors, air, battery | Only with packets built after the description in [chefiq-ble](https://github.com/Invader444/chefiq-ble) |
 | Older ones, protocols 2 and 3 | One sensor, air, battery | The same |
-| Base station iQ Sense, firmware 4.2.3 | What its thermometers say, their battery, and whether they are docked | One real one was paired with a computer by the same steps. This integration has only paired with simulated ones. |
+| Base station iQ Sense, firmware 4.2.3 | What its thermometers say, their battery, and whether they are docked | One real one, paired through **Settings** with the adapter of a computer |
 
 Bluetooth proxies and the alarms and cards on Android haven't been tried on a device. If yours works, or doesn't, [tell me about
 it](https://github.com/tylerfeldstein/chefiq-local/issues/new/choose): a diagnostics file is enough to add a thermometer that
