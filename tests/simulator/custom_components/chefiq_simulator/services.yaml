@@ -27,3 +27,65 @@ set:
         number:
           min: -110
           max: -20
+    far:
+      selector:
+        boolean:
+    address:
+      example: AA:BB:CC:00:00:03
+      selector:
+        text:
+    radius:
+      selector:
+        number:
+          min: 1
+          max: 12
+          step: 0.5
+          unit_of_measurement: cm
+    oven:
+      selector:
+        number:
+          min: 70
+          max: 600
+          unit_of_measurement: °F
+station:
+  fields:
+    press:
+      selector:
+        boolean:
+    on:
+      selector:
+        boolean:
+    reset:
+      selector:
+        boolean:
+receivers:
+  fields:
+    names:
+      example: "[Kitchen]"
+      selector:
+        object:
+say:
+  fields:
+    address:
+      selector:
+        text:
+    message:
+      example: "0150"
+      selector:
+        text:
+clock:
+  fields:
+    later:
+      selector:
+        number:
+          min: -100000
+          max: 100000
+          unit_of_measurement: s
+pass:
+  fields:
+    seconds:
+      selector:
+        number:
+          min: 15
+          max: 129600
+          unit_of_measurement: s

@@ -7,7 +7,7 @@ import probatio as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import callback
 
-from . import phones, probes
+from . import phones, probes, station
 from .const import DOMAIN, PAGES, SEEKERS
 from .foods import FOODS
 from .kitchen import MARKS, Refused
@@ -86,6 +86,42 @@ async def _remove(stove, msg, user):
     probes.remove(stove.hass, stove.entry, msg["probe"])
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/station/pair", vol.Required("address"): str})
+@websocket_api.require_admin
+@callback
+def _pair(hass, connection, msg):
+    """Tells how far it is until it is done or failed. It stops when the page no longer listens."""
+    try:
+        stove = the_stove(hass)
+    except Refused as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    page = Page(connection, msg["id"])
+
+    def tell(step, **more):
+        page.tell({"type": "pairing", "step": step, **more})
+
+    async def run():
+        try:
+            one, new = await stove.pair(tell, msg["address"].upper())
+        except Refused as err:
+            tell("failed", code=err.code)
+            return
+        if new:
+            station.add(hass, stove.entry, one)
+        tell("done")
+    connection.send_result(msg["id"])
+    connection.subscriptions[msg["id"]] = stove.entry.async_create_background_task(hass, run(), "chefiq_local pairing").cancel
+
+
+async def _change_station(stove, msg, user):
+    station.change(stove.hass, stove.entry, msg["station"], msg.get("name"), msg.get("use"))
+
+
+async def _remove_station(stove, msg, user):
+    station.remove(stove.hass, stove.entry, msg["station"])
+
+
 async def _phones(stove, msg, user):
     return {"phones": await phones.listed(stove.hass, stove.kitchen.phones)}
 
@@ -112,7 +148,7 @@ def _set(stove, **options):
     stove.hass.config_entries.async_update_entry(stove.entry, options={**stove.entry.options, **options})
 
 
-PROBE, COOK = {vol.Required("probe"): str}, {vol.Required("cook"): str}
+PROBE, COOK, STATION = {vol.Required("probe"): str}, {vol.Required("cook"): str}, {vol.Required("station"): str}
 FOOD, ALERT, PHONES = vol.In(FOODS), vol.Any(None, vol.All(vol.Coerce(float), vol.Range(60, 212))), [str]
 NUMBER, NAME, COLOR = vol.All(int, vol.Range(1, 9)), vol.All(str, vol.Length(max=40)), vol.Match(r"^#[0-9a-f]{6}$")
 COMMANDS = (
@@ -135,6 +171,9 @@ COMMANDS = (
     _command("probe/add", {vol.Required("address"): str, vol.Optional("number"): NUMBER, vol.Optional("name"): NAME, vol.Optional("color"): COLOR}, _add, admin=True),
     _command("probe/change", {**PROBE, vol.Optional("number"): NUMBER, vol.Optional("name"): NAME, vol.Optional("color"): COLOR}, _change, admin=True),
     _command("probe/remove", PROBE, _remove, admin=True),
+    _pair,
+    _command("station/change", {**STATION, vol.Optional("name"): NAME, vol.Optional("use"): bool}, _change_station, admin=True),
+    _command("station/remove", STATION, _remove_station, admin=True),
     _command("phones", {}, _phones, admin=True),
     _command("phones/choose", {vol.Required("keys"): [str]}, _choose, admin=True),
     _command("phones/test", {vol.Required("key"): str, vol.Required("kind"): vol.In(["alarm", "card"])}, _test, admin=True),

@@ -82,6 +82,8 @@ class Probe:
         self.trail = []        # [moment, air, tip 1, 2, 3, 4], oldest first. Tip 1 is the point
         self.heard = self.since = 0   # since: what was measured before belongs to food that is finished
         self.battery = self.signal = self.via = None
+        self._began = None, None   # (what it was asked about, the answer) of began()
+        self.docked = None     # whether it lies in its dock, None if nobody knows
 
     def hear(self, now, air, tips, battery=None, signal=None, via=None):
         """True when this is a new reading that is kept."""
@@ -122,7 +124,14 @@ class Probe:
         return min(sums, key=sums.get) if sums else 0
 
     def began(self):
-        """When the food went into the heat: from there on the air stayed hot. None while it is cold."""
+        """When the food went into the heat: from there on the air stayed hot. None while it is cold. It is asked for all the time, and with the
+        readings of a day it takes long to say, so it is looked for once for each new reading."""
+        state = (self.trail[-1][0] if self.trail else None, self.since)
+        if self._began[0] != state:
+            self._began = state, self._since_when()
+        return self._began[1]
+
+    def _since_when(self):
         found = cool = None
         warm = []              # (moment, the middle) of the readings that were looked at
         for row in reversed(self.trail):
@@ -433,14 +442,14 @@ class Kitchen:
             silent = now - max(probe.heard, cook["entered"])
             if not probe.quiet(now):   # heard again, so the next silence is news again
                 cook["told"] = [t for t in cook["told"] if t not in ("lost", "rest")]
-            if silent > LOST and not cook["out"]:
+            if silent > LOST and not cook["out"] and not probe.docked:   # one in its dock is not lost
                 tell("lost", f"{name}: no word from {probe.name}", f"Last heard {minutes(silent)} ago" + (f", at {degrees(core)}." if core else "."))
             if core is not None and not probe.quiet(now):
                 if cook["out"]:
                     self._rest(cook, probe, core)
                 else:
                     self._watch(cook, probe, core, probe.trail[-1][1], name, now, tell)
-            elif cook["out"] and silent > LOST and not cook["bare"]:
+            elif cook["out"] and silent > LOST and not cook["bare"] and not probe.docked:
                 tell("rest", f"{name}: the rest is not recorded", f"{probe.name} was last heard {minutes(silent)} ago" + (f", at {degrees(core)}." if core else ".") + " It may be out of reach.")
             if (cook["out"] and now - cook["out"] > REST) or (cook["bare"] and now - cook["bare"] > BARE) or silent > FORGET:
                 self.end(cook["probe"], now)
@@ -500,7 +509,7 @@ class Kitchen:
         probes = []
         for p in self.probes.values():
             row = p.last()
-            probes.append({"key": p.key, "number": p.number, "name": p.name, "color": p.color, **p.facts, "heard": round(p.heard) or None, "quiet": p.quiet(now), "battery": p.battery,
+            probes.append({"key": p.key, "number": p.number, "name": p.name, "color": p.color, **p.facts, "heard": round(p.heard) or None, "quiet": p.quiet(now), "docked": p.docked, "battery": p.battery,
                            "signal": p.signal, "via": p.via, "air": row and row[1], "tips": row[2:6] if row else [None] * 4, "core": self.core(p), "middle": self.middle(p), "rate": self.rate(p), "began": p.began(), "seen": p.seen()})
         cooks = {}
         for key, c in self.cooks.items():

@@ -87,6 +87,48 @@
       "abort": {
         "no_receiver": "Home Assistant has no Bluetooth receiver. Add a Bluetooth adapter or a Bluetooth proxy first."
       }
+    },
+    "station": {
+      "entry_type": "Base station",
+      "initiate_flow": {
+        "user": "Add base station",
+        "reconfigure": "Change base station"
+      },
+      "progress": {
+        "pair": "Press the power button of the base station twice, one press right after the other. It then lets Home Assistant in for about a minute."
+      },
+      "step": {
+        "user": {
+          "title": "Pair a base station",
+          "description": "A base station (iQ Sense) stands near the oven and passes on what the Bluetooth receivers of Home Assistant cannot hear. Thermometers work without one too. While Home Assistant is connected to it, the Chef iQ app cannot reach it over Bluetooth. Switch it on, and submit to begin."
+        },
+        "paired": {
+          "title": "That did not work"
+        },
+        "reconfigure": {
+          "title": "Change base station",
+          "data": {
+            "name": "Name",
+            "use": "Use it"
+          },
+          "data_description": {
+            "use": "While this is off, Home Assistant does not connect to it, and the Chef iQ app can."
+          }
+        }
+      },
+      "error": {
+        "no_window": "Nobody pressed the power button twice in time. Submit to start again, and press it twice, one right after the other.",
+        "refused": "The base station did not let Home Assistant in. Close the Chef iQ app on every phone, submit, and press the button twice again.",
+        "too_weak": "The connection broke off. Carry the base station closer to a Bluetooth receiver of Home Assistant, submit, and press the button twice again. Once it is paired it can go back.",
+        "no_slot": "The Bluetooth receivers of Home Assistant are connected to as many devices as they can be. Disconnect one, or add an adapter or a proxy, and submit to start again.",
+        "cannot_pair": "The Bluetooth receiver that hears the base station cannot pair with it. It takes a Bluetooth adapter, or a proxy with a current ESPHome. Bring the base station near one and submit to start again.",
+        "known": "This base station is paired already."
+      },
+      "abort": {
+        "no_receiver": "Home Assistant has no Bluetooth receiver. Add a Bluetooth adapter or a Bluetooth proxy first.",
+        "not_loaded": "Cook is not running. Look at it in Settings, under Devices & services.",
+        "paired_again": "{name} was paired again."
+      }
     }
   },
   "options": {
@@ -108,6 +150,9 @@
     "binary_sensor": {
       "heard": {
         "name": "Heard"
+      },
+      "connected": {
+        "name": "Connected"
       }
     },
     "event": {
@@ -233,6 +278,10 @@
     "no_receiver": {
       "title": "Cook cannot hear your thermometers",
       "description": "Home Assistant has no Bluetooth receiver that is working, so no thermometer can be heard. Plug in a Bluetooth adapter, or set up a Bluetooth proxy, for example with ESPHome or a Shelly device, and check the integration Bluetooth in Settings. This message goes away by itself."
+    },
+    "station_stuck": {
+      "title": "{name} is heard, but does not connect",
+      "description": "Home Assistant has tried for a while to connect to the base station {name}. Bring it closer to a Bluetooth adapter or proxy. If it was reset, or if it was paired through a receiver that is gone, pair it again: open Cook, choose Add base station, and press its power button twice. If you do not want to use it, switch it off in Cook or remove it. This message goes away by itself."
     },
     "unknown_packets": {
       "title": "{name} says something that Cook does not understand",

@@ -2,7 +2,7 @@
 
 A probe says three kinds of packets in turn and to anybody: its temperatures about every second, its state with the battery about every three
 seconds, and its name with its number about every seven.
-It is never connected to. chefiq-ble reads the packets; its parser.py describes them byte by byte. Some bytes are not understood by anybody
+It is never connected to. A base station can pass on what it hears of them (station.py). chefiq-ble reads the packets; its parser.py describes them byte by byte. Some bytes are not understood by anybody
 yet. They are kept in a notebook for the diagnostics, so that somebody with a probe can find out what they say (docs/developers/protocol.md).
 """
 
@@ -22,6 +22,7 @@ from .kitchen import key_of
 CHEF_IQ = 0x05CD
 NAME, TEMPERATURES, STATE = 0, 1, 3          # the kinds of packets
 FORGET = 30        # seconds. A stranger that says nothing for so long is no longer offered, and a receiver that hears nothing for so long no longer counts
+IN_DOCK = 90       # one in its dock is only spoken of every half minute, by a base station
 STATION_FORGET = 300
 TIPS = (ChefIqSensor.PROBE_TIP_1_TEMPERATURE, ChefIqSensor.PROBE_TIP_2_TEMPERATURE, ChefIqSensor.PROBE_TIP_3_TEMPERATURE, ChefIqSensor.PROBE_TIP_4_TEMPERATURE)
 SENSORS = {2: 0, 3: 0, 4: 3, 5: 4}           # protocol -> how many tips its packets have. Only 5 was tried on a device
@@ -43,11 +44,20 @@ class Packet:
     model: str
     air: float | None
     tips: list             # always four, None for one that has no reading or is not there
-    sensors: int           # how many there are. A probe without tips says one temperature of the food, which counts as the first
+    sensors: int | None    # how many there are, None if that is not said. A probe without tips says one temperature of the food, which counts as the first
     food: float | None     # what the probe itself takes for the temperature of the food
     chip: float | None     # the temperature of its electronics
     battery: int | None
     name: str | None
+
+
+def is_station(info):
+    return len(info.manufacturer_data.get(CHEF_IQ, b"")) >= 20 and info.name.startswith("iQ Sense")
+
+
+def opens(info):
+    """Whether this is a base station that lets somebody pair with it at the moment. That is all that is understood of what it broadcasts."""
+    return is_station(info) and info.manufacturer_data[CHEF_IQ][-1] == 1
 
 
 def read(info):
@@ -115,10 +125,13 @@ class Voice:
     model: str = "CQ60"
     protocol: str | None = None
     name: str | None = None
+    number: int | None = None                   # the printed one, if a base station said it
+    dock: str | None = None                     # the address of the base station in whose dock it lies
     air: float | None = None
     tips: list = field(default_factory=lambda: [None] * 4)
     at: float = 0                               # when something was understood
     by: dict = field(default_factory=dict)      # source of a receiver -> (moment, signal in dBm)
+    through: dict = field(default_factory=dict) # address of a base station that passed it on -> the same, at that station
     unknown_since: float | None = None          # nothing was understood since then, although it said something
     notes: Notebook = field(default_factory=Notebook)
 
@@ -127,12 +140,17 @@ class Voice:
             self.by[info.source] = (now, info.rssi)
 
     def best(self, now):
-        """The receiver that hears it best, and how well."""
-        fresh = {source: signal for source, (at, signal) in self.by.items() if now - at <= FORGET}
-        return max(fresh.items(), key=lambda s: s[1], default=(None, None))
+        """The receiver that hears it best, and how well. A base station only counts when no receiver hears the probe itself."""
+        for ways in (self.by, self.through):
+            if fresh := {source: signal for source, (at, signal) in ways.items() if now - at <= FORGET}:
+                return max(fresh.items(), key=lambda s: s[1])
+        return None, None
 
     def suggests(self):
-        return {"number": number_in(self.name), "name": self.name} if self.name else None
+        return {"number": self.number or number_in(self.name), "name": self.name} if self.name else None
+
+    def there(self, now):
+        return 0 <= now - self.at <= (IN_DOCK if self.dock else FORGET)
 
 
 class Radio:
@@ -141,7 +159,8 @@ class Radio:
         self.hass, self.tell = hass, tell
         self.voices = {}      # address -> Voice
         self.ours = {}        # address -> what ends the listening
-        self.stations = {}    # address -> (Voice, what ends the listening): the base stations iQ Sense
+        self.stations = {}    # address -> [Voice, what ends the listening, whether it lets somebody pair]: the base stations iQ Sense that broadcast
+        self.relays = {}      # address -> Station: those that were paired and pass on what they hear
         self.end = None       # what ends the listening to everybody
 
     @callback
@@ -191,7 +210,7 @@ class Radio:
         if packet is None:
             voice.unknown_since = voice.unknown_since or now
             return
-        voice.at, voice.model, voice.protocol, voice.unknown_since = now, packet.model, packet.protocol, None
+        voice.at, voice.model, voice.protocol, voice.unknown_since, voice.dock = now, packet.model, packet.protocol, None, None   # in its dock it says nothing
         voice.name = packet.name or voice.name
         if packet.kind == TEMPERATURES:
             voice.air, voice.tips = packet.air, packet.tips
@@ -199,18 +218,28 @@ class Radio:
         self.tell(voice, packet)
 
     @callback
+    def passed_on(self, relay, report):
+        """What a base station says of a probe goes the same way as what the probe says itself."""
+        voice = self.voices.setdefault(report.address, Voice(report.address))
+        voice.at, voice.name, voice.number, voice.dock = time.time(), report.name or voice.name, report.number, relay.address if report.docked else None
+        voice.air, voice.tips = report.air, report.tips
+        if not report.docked and report.signal is not None:
+            voice.through[relay.address] = voice.at, report.signal
+        self.tell(voice, Packet(STATE if report.docked else TEMPERATURES, voice.protocol, voice.model, report.air, report.tips, None, report.food, report.chip, report.battery, None))
+
+    @callback
     def _station(self, info):
-        """The base station says something that nobody understands. That it is heard tells how well the kitchen is covered before anything cooks."""
-        if len(info.manufacturer_data.get(CHEF_IQ, b"")) < 20 or not info.name.startswith("iQ Sense"):
+        """That a base station is heard tells how well the kitchen is covered before anything cooks."""
+        if not is_station(info):
             return False
         if info.address not in self.stations:
             voice = Voice(info.address, name=info.name)
 
             @callback
             def hear(info):
-                voice.at = time.time()
+                voice.at, one[2] = time.time(), opens(info)
                 voice.heard_by(info, voice.at)
-            self.stations[info.address] = voice, bluetooth.async_register_advertisement_callback(self.hass, hear, info.address)
+            one = self.stations[info.address] = [voice, bluetooth.async_register_advertisement_callback(self.hass, hear, info.address), False]
         return True
 
     @callback
@@ -218,10 +247,10 @@ class Radio:
         """Forgets who went away. A clock that was set back must not keep them."""
         now = time.time()
         for address, voice in list(self.voices.items()):
-            if address not in self.ours and not 0 <= now - voice.at <= FORGET:
+            if address not in self.ours and not voice.there(now):
                 del self.voices[address]
-            voice.by = {source: heard for source, heard in voice.by.items() if 0 <= now - heard[0] <= FORGET}
-        for address, (voice, end) in list(self.stations.items()):
+            voice.by, voice.through = ({source: heard for source, heard in ways.items() if 0 <= now - heard[0] <= FORGET} for ways in (voice.by, voice.through))
+        for address, (voice, end, _) in list(self.stations.items()):
             if voice.at and not 0 <= now - voice.at <= STATION_FORGET:
                 end()
                 del self.stations[address]
@@ -229,18 +258,23 @@ class Radio:
     # ---- the receivers ----
 
     def name(self, source):
+        if source in self.relays:
+            return self.relays[source].name
         scanner = bluetooth.async_scanner_by_source(self.hass, source)
         return _short(scanner.name) if scanner else None
 
+    def _kind(self, source):
+        return "station" if source in self.relays else _kind(bluetooth.async_scanner_by_source(self.hass, source))
+
     def receivers(self):
-        return [{"name": _short(s.name), "kind": "proxy" if isinstance(s, BaseHaRemoteScanner) else "adapter", "active": bool(s.scanning)}
+        return [{"name": _short(s.name), "kind": _kind(s), "active": bool(s.scanning)}
                 for s in bluetooth.async_current_scanners(self.hass)]
 
     def reach(self, address):
         """Who hears this probe, the best first."""
         now, voice = time.time(), self.voices.get(address)
-        heard = sorted(voice.by.items(), key=lambda s: -s[1][1]) if voice else []
-        return [{"name": self.name(source), "signal": signal, "age": max(0, round(now - at))} for source, (at, signal) in heard if self.name(source)]
+        heard = sorted([*voice.by.items(), *voice.through.items()], key=lambda s: -s[1][1]) if voice else []
+        return [{"name": self.name(source), "signal": signal, "age": max(0, round(now - at)), "kind": self._kind(source)} for source, (at, signal) in heard if self.name(source)]
 
     def problem(self):
         there = self.receivers()
@@ -249,20 +283,20 @@ class Radio:
     def say(self):
         """The receivers and the base stations, for the page that seeks."""
         now, stations = time.time(), []
-        for voice, _ in self.stations.values():
+        for voice, _, pairing in self.stations.values():
             source, signal = voice.best(now)
             if voice.at:
-                stations.append({"name": voice.name, "signal": signal, "via": source and self.name(source), "age": max(0, round(now - voice.at))})
+                stations.append({"address": voice.address, "key": key_of(voice.address) if voice.address in self.relays else None, "name": self.name(voice.address) or voice.name, "pairing": pairing, "signal": signal, "via": source and self.name(source), "age": max(0, round(now - voice.at))})
         return {"receivers": self.receivers(), "problem": self.problem(), "stations": stations}
 
     def heard(self):
         """Everybody who can be heard now, for the page that seeks. Those who say their number first."""
         now, found = time.time(), []
         for voice in self.voices.values():
-            if 0 <= now - voice.at <= FORGET:
-                source, signal = voice.best(now)
+            if voice.there(now):
+                source, signal = (voice.dock, None) if voice.dock else voice.best(now)
                 found.append({"address": voice.address, "model": voice.model, "protocol": voice.protocol, "suggests": voice.suggests(), "tips": voice.tips, "air": voice.air, "signal": signal,
-                              "via": source and self.name(source), "age": max(0, round(now - voice.at)), "key": key_of(voice.address) if voice.address in self.ours else None})
+                              "via": source and self.name(source), "age": max(0, round(now - voice.at)), "docked": voice.dock is not None, "key": key_of(voice.address) if voice.address in self.ours else None})
         return sorted(found, key=lambda f: ((f["suggests"] or {}).get("number") or 99, f["address"]))
 
 
@@ -270,6 +304,10 @@ def number_in(name):
     """The number that a probe says with its name, "Probe 1"."""
     found = re.search(r"\b([1-9])$", name or "")
     return found and int(found[1])
+
+
+def _kind(scanner):
+    return "proxy" if isinstance(scanner, BaseHaRemoteScanner) else "adapter"
 
 
 def _short(name):

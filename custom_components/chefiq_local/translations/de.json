@@ -1,0 +1,417 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Cook einrichten",
+        "description": "Damit verfolgst du, was du mit den kabellosen Thermometern von Chef iQ garst. Der nächste Schritt sucht sie. Du kannst auch ohne eines weitermachen und es später hinzufügen."
+      },
+      "number": {
+        "title": "{name} hinzufügen",
+        "description": "{name} ist zu hören. Es wird nicht verbunden: Es sagt seine Temperaturen laut, und Home Assistant hört zu. Es kommt nur auf die Liste. Wenn nach einer Nummer gefragt wird, gib die an, die auf dem Thermometer steht.",
+        "data": {
+          "number": "Nummer"
+        },
+        "data_description": {
+          "number": "Eine Nummer von 1 bis 9, die kein anderes Thermometer hat."
+        }
+      }
+    },
+    "error": {
+      "number_taken": "Ein anderes Thermometer hat diese Nummer schon.",
+      "known": "Dieses Thermometer ist schon hinzugefügt.",
+      "number_missing": "Das Thermometer hat seine Nummer noch nicht gesagt. Gib ihm eine.",
+      "no_address": "Das ist nicht die Adresse eines Thermometers.",
+      "no_probe": "Dieses Thermometer gibt es nicht mehr."
+    },
+    "abort": {
+      "already_there": "Cook ist schon eingerichtet. Um ein Thermometer hinzuzufügen, öffne es und wähle „Thermometer hinzufügen“, oder benutze seine Seite.",
+      "known": "Dieses Thermometer ist schon hinzugefügt.",
+      "not_a_thermometer": "Das ist kein Thermometer, das gelesen werden kann.",
+      "added": "{name} wurde zu Cook hinzugefügt."
+    }
+  },
+  "config_subentries": {
+    "probe": {
+      "entry_type": "Thermometer",
+      "initiate_flow": {
+        "user": "Thermometer hinzufügen",
+        "reconfigure": "Thermometer ändern"
+      },
+      "progress": {
+        "seek": "Nimm das Thermometer aus der Ladestation und halte es in die Nähe eines Bluetooth-Empfängers. Das dauert bis zu einer Minute."
+      },
+      "step": {
+        "pick": {
+          "title": "Welches?",
+          "description": "Diese Thermometer sind zu hören. Wenn du nicht sicher bist, wärme die Spitze eines Thermometers in der Hand und sieh nach, welches am wärmsten ist.",
+          "data": {
+            "thermometer": "Thermometer"
+          }
+        },
+        "nothing": {
+          "title": "Kein Thermometer war zu hören",
+          "description": "Nimm es aus der Ladestation, prüfe, ob es geladen ist, und bring es näher an Home Assistant oder an einen Bluetooth-Proxy. Thermometer, die schon hinzugefügt sind, stehen hier nicht. Sende ab, um noch einmal zu suchen."
+        },
+        "number": {
+          "title": "{name} hinzufügen",
+          "description": "{name} ist zu hören. Es wird nicht verbunden: Es sagt seine Temperaturen laut, und Home Assistant hört zu. Es kommt nur auf die Liste. Wenn nach einer Nummer gefragt wird, gib die an, die auf dem Thermometer steht.",
+          "data": {
+            "number": "Nummer"
+          },
+          "data_description": {
+            "number": "Eine Nummer von 1 bis 9, die kein anderes Thermometer hat."
+          }
+        },
+        "reconfigure": {
+          "title": "Thermometer ändern",
+          "data": {
+            "number": "Nummer",
+            "name": "Name",
+            "color": "Farbe"
+          },
+          "data_description": {
+            "number": "Eine Nummer von 1 bis 9, die kein anderes Thermometer hat.",
+            "name": "Lass ihn leer, um die Nummer als Namen zu nehmen.",
+            "color": "So wird es auf der Seite und auf den Handys gezeichnet."
+          }
+        }
+      },
+      "error": {
+        "number_taken": "Ein anderes Thermometer hat diese Nummer schon.",
+        "known": "Dieses Thermometer ist schon hinzugefügt.",
+        "number_missing": "Das Thermometer hat seine Nummer noch nicht gesagt. Gib ihm eine.",
+        "no_address": "Das ist nicht die Adresse eines Thermometers.",
+        "no_probe": "Dieses Thermometer gibt es nicht mehr."
+      },
+      "abort": {
+        "no_receiver": "Home Assistant hat keinen Bluetooth-Empfänger. Füge zuerst einen Bluetooth-Adapter oder einen Bluetooth-Proxy hinzu."
+      }
+    },
+    "station": {
+      "entry_type": "Basisstation",
+      "initiate_flow": {
+        "user": "Basisstation hinzufügen",
+        "reconfigure": "Basisstation ändern"
+      },
+      "progress": {
+        "pair": "Drück den Netzschalter der Basisstation zweimal, direkt hintereinander. Sie lässt Home Assistant dann etwa eine Minute lang herein."
+      },
+      "step": {
+        "user": {
+          "title": "Basisstation koppeln",
+          "description": "Eine Basisstation (iQ Sense) steht nah am Ofen und gibt weiter, was die Bluetooth-Empfänger von Home Assistant nicht hören. Thermometer gehen auch ohne sie. Solange Home Assistant mit ihr verbunden ist, erreicht die Chef-iQ-App sie nicht über Bluetooth. Schalte sie ein und sende ab, um anzufangen."
+        },
+        "paired": {
+          "title": "Das hat nicht geklappt"
+        },
+        "reconfigure": {
+          "title": "Basisstation ändern",
+          "data": {
+            "name": "Name",
+            "use": "Benutzen"
+          },
+          "data_description": {
+            "use": "Solange das aus ist, verbindet sich Home Assistant nicht mit ihr, und die Chef-iQ-App kann es."
+          }
+        }
+      },
+      "error": {
+        "no_window": "Niemand hat den Netzschalter rechtzeitig zweimal gedrückt. Sende ab, um noch einmal anzufangen, und drück ihn zweimal direkt hintereinander.",
+        "refused": "Die Basisstation hat Home Assistant nicht hereingelassen. Schließ die Chef-iQ-App auf allen Handys, sende ab und drück den Schalter noch einmal zweimal.",
+        "too_weak": "Die Verbindung ist abgebrochen. Trag die Basisstation näher an einen Bluetooth-Empfänger von Home Assistant, sende ab und drück den Schalter noch einmal zweimal. Wenn sie gekoppelt ist, kann sie wieder zurück.",
+        "no_slot": "Die Bluetooth-Empfänger von Home Assistant sind schon mit so vielen Geräten verbunden, wie sie können. Trenne eines, oder ergänze einen Adapter oder einen Proxy, und sende ab, um noch einmal anzufangen.",
+        "cannot_pair": "Der Bluetooth-Empfänger, der die Basisstation hört, kann sie nicht koppeln. Das können ein Bluetooth-Adapter oder ein Proxy mit einem aktuellen ESPHome. Bring die Basisstation in die Nähe von einem und sende ab, um noch einmal anzufangen.",
+        "known": "Diese Basisstation ist schon gekoppelt."
+      },
+      "abort": {
+        "no_receiver": "Home Assistant hat keinen Bluetooth-Empfänger. Füge zuerst einen Bluetooth-Adapter oder einen Bluetooth-Proxy hinzu.",
+        "not_loaded": "Cook läuft nicht. Sieh in den Einstellungen unter „Geräte & Dienste“ nach.",
+        "paired_again": "{name} wurde neu gekoppelt."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Die Seite",
+        "data": {
+          "title": "Titel",
+          "sidebar": "In der Seitenleiste zeigen"
+        },
+        "data_description": {
+          "title": "Der Name in der Seitenleiste und oben auf der Seite.",
+          "sidebar": "Ohne das lässt sich die Seite trotzdem öffnen, über das Gerät Cook und aus einer Benachrichtigung."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "heard": {
+        "name": "Zu hören"
+      },
+      "connected": {
+        "name": "Verbunden"
+      }
+    },
+    "event": {
+      "cook": {
+        "name": "Garvorgang",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "soon": "Fast fertig",
+              "reached": "Ziel erreicht",
+              "out": "Herausgenommen",
+              "lost": "Nicht mehr zu hören",
+              "rested": "Fertig geruht"
+            }
+          },
+          "food": {
+            "name": "Essen"
+          },
+          "probe": {
+            "name": "Thermometer"
+          },
+          "temperature": {
+            "name": "Temperatur"
+          }
+        }
+      }
+    },
+    "number": {
+      "target": {
+        "name": "Ziel"
+      }
+    },
+    "sensor": {
+      "middle": {
+        "name": "Mitte"
+      },
+      "air": {
+        "name": "Luft"
+      },
+      "sensor_1": {
+        "name": "Sensor 1 (Spitze)"
+      },
+      "sensor_2": {
+        "name": "Sensor 2"
+      },
+      "sensor_3": {
+        "name": "Sensor 3"
+      },
+      "sensor_4": {
+        "name": "Sensor 4"
+      },
+      "electronics": {
+        "name": "Elektronik"
+      },
+      "battery": {
+        "name": "Akku"
+      },
+      "signal": {
+        "name": "Signal"
+      },
+      "last_heard": {
+        "name": "Zuletzt gehört"
+      },
+      "food": {
+        "name": "Essen",
+        "state": {
+          "nothing": "Nichts",
+          "beef-roast": "Rinderbraten",
+          "steak": "Steak",
+          "brisket": "Rinderbrust",
+          "ground": "Hackfleisch",
+          "turkey": "Truthahn",
+          "chicken": "Hähnchen",
+          "pork-loin": "Schweinelachs",
+          "pulled-pork": "Schweineschulter",
+          "ham": "Schinken",
+          "lamb": "Lamm",
+          "salmon": "Lachs",
+          "fish": "Weißer Fisch",
+          "bread": "Brot",
+          "other": "Etwas anderes"
+        }
+      },
+      "stage": {
+        "name": "Stand",
+        "state": {
+          "idle": "Nichts daran",
+          "cooking": "Gart",
+          "soon": "Fast fertig",
+          "reached": "Ziel erreicht",
+          "out": "Ruht"
+        }
+      },
+      "ready_at": {
+        "name": "Fertig um"
+      },
+      "highest": {
+        "name": "Höchstwert beim Ruhen"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Cook läuft nicht. Sieh in den Einstellungen unter „Geräte & Dienste“ nach."
+    },
+    "no_probe": {
+      "message": "Es gibt kein Thermometer mit dieser Nummer."
+    },
+    "busy": {
+      "message": "An diesem Thermometer ist schon etwas."
+    },
+    "over": {
+      "message": "An diesem Thermometer gart nichts."
+    },
+    "no_target": {
+      "message": "Das Ziel muss zwischen 60 und 212 °F oder zwischen 16 und 100 °C liegen."
+    },
+    "no_food": {
+      "message": "Dieses Essen gibt es nicht."
+    }
+  },
+  "issues": {
+    "no_receiver": {
+      "title": "Cook kann deine Thermometer nicht hören",
+      "description": "Home Assistant hat keinen Bluetooth-Empfänger, der funktioniert, deshalb ist kein Thermometer zu hören. Schließ einen Bluetooth-Adapter an oder richte einen Bluetooth-Proxy ein, zum Beispiel mit ESPHome oder einem Gerät von Shelly, und sieh in den Einstellungen nach der Integration Bluetooth. Diese Meldung verschwindet von selbst."
+    },
+    "station_stuck": {
+      "title": "{name} ist zu hören, verbindet sich aber nicht",
+      "description": "Home Assistant versucht seit einer Weile, sich mit der Basisstation {name} zu verbinden. Bring sie näher an einen Bluetooth-Adapter oder Proxy. Wenn sie zurückgesetzt wurde, oder wenn sie über einen Empfänger gekoppelt wurde, den es nicht mehr gibt, kopple sie neu: Öffne Cook, wähle „Basisstation hinzufügen“ und drück ihren Netzschalter zweimal. Wenn du sie nicht benutzen willst, schalte sie in Cook aus oder entferne sie. Diese Meldung verschwindet von selbst."
+    },
+    "unknown_packets": {
+      "title": "{name} sagt etwas, das Cook nicht versteht",
+      "description": "Das Thermometer {name} ist zu hören, hat aber seit einigen Minuten nichts gesagt, das sich lesen lässt. Vielleicht hat es eine neue Firmware bekommen. Bitte eröffne ein Issue und hänge die Diagnosedaten der Integration an: Sie enthalten die Pakete ohne die Adresse des Thermometers."
+    },
+    "store_broken": {
+      "title": "Die gespeicherten Garvorgänge waren nicht lesbar",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Die gespeicherten Garvorgänge waren nicht lesbar",
+            "description": "Die Datei mit deinen Garvorgängen war beschädigt oder stammte von einer neueren Version, deshalb hat Cook ohne sie angefangen. Sie wurde nicht gelöscht, sie liegt jetzt hier: {file}. Sende ab, wenn du das gelesen hast."
+          }
+        }
+      }
+    },
+    "phone_gone": {
+      "title": "{phone} bekommt keine Alarme mehr von Cook",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{phone} entfernen",
+            "description": "{phone} ist für Alarme ausgewählt, aber die App ist dort nicht mehr bei Home Assistant angemeldet, oder Benachrichtigungen sind darin ausgeschaltet. Wenn es wieder Alarme bekommen soll, öffne dort die App und schließ dieses Fenster. Wenn nicht, sende ab, um es von der Liste zu nehmen."
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "food": {
+      "options": {
+        "beef-roast": "Rinderbraten",
+        "steak": "Steak",
+        "brisket": "Rinderbrust",
+        "ground": "Hackfleisch",
+        "turkey": "Truthahn",
+        "chicken": "Hähnchen",
+        "pork-loin": "Schweinelachs",
+        "pulled-pork": "Schweineschulter",
+        "ham": "Schinken",
+        "lamb": "Lamm",
+        "salmon": "Lachs",
+        "fish": "Weißer Fisch",
+        "bread": "Brot",
+        "other": "Etwas anderes"
+      }
+    },
+    "note": {
+      "options": {
+        "turned": "Gewendet",
+        "basted": "Begossen",
+        "wrapped": "Eingepackt",
+        "other": "Etwas anderes"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "name": "Garen beginnen",
+      "description": "Sagt, was an einem Thermometer ist, und verfolgt es von da an.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "Die Nummer, die auf dem Thermometer steht."
+        },
+        "food": {
+          "name": "Essen",
+          "description": "Was daran ist."
+        },
+        "target": {
+          "name": "Ziel",
+          "description": "Die Temperatur in der Mitte des Essens, bei der die Handys benachrichtigt werden, in der Einheit von Home Assistant. Ohne sie gibt es keinen Alarm."
+        },
+        "phones": {
+          "name": "Handys benachrichtigen",
+          "description": "Ob die Handys, die auf der Seite ausgewählt wurden, das zeigen und den Alarm geben."
+        }
+      }
+    },
+    "set_target": {
+      "name": "Ziel setzen",
+      "description": "Ändert die Temperatur, bei der die Handys benachrichtigt werden, oder nimmt sie weg.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "Die Nummer, die auf dem Thermometer steht."
+        },
+        "target": {
+          "name": "Ziel",
+          "description": "Die Temperatur in der Mitte des Essens, bei der die Handys benachrichtigt werden, in der Einheit von Home Assistant. Ohne sie gibt es keinen Alarm."
+        }
+      }
+    },
+    "out": {
+      "name": "Es ist draußen",
+      "description": "Sagt, dass das Essen aus der Hitze kam. Es wird weiter verfolgt, während es ruht.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "Die Nummer, die auf dem Thermometer steht."
+        }
+      }
+    },
+    "finish": {
+      "name": "Garen beenden",
+      "description": "Beendet den Garvorgang und behält ihn bei den vergangenen.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "Die Nummer, die auf dem Thermometer steht."
+        }
+      }
+    },
+    "note": {
+      "name": "Notiz hinzufügen",
+      "description": "Setzt eine Markierung in die Kurve.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "Die Nummer, die auf dem Thermometer steht."
+        },
+        "kind": {
+          "name": "Art",
+          "description": "Was gemacht wurde."
+        },
+        "text": {
+          "name": "Text",
+          "description": "Ein paar Worte, wenn du magst."
+        }
+      }
+    }
+  }
+}

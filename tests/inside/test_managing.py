@@ -99,7 +99,7 @@ class Heard(House):
         self.assertEqual((probe["air"], probe["food"], probe["tips"], probe["protocol"], probe["missing"]), (84.6, 85.8, [87.6, 86.4, 85.8, 86.7], "5.0.0", []))
         await self.say(message=bytes.fromhex("0350" + "aabbcc000001" + "64201e010301007ac4"))
         probe = self.stove.now(self.admin)["probes"][0]
-        self.assertEqual((probe["battery"], round(probe["chip"], 1), probe["reach"]), (100, 89.6, [{"name": "Kitchen", "signal": -65, "age": 0}]))
+        self.assertEqual((probe["battery"], round(probe["chip"], 1), probe["reach"]), (100, 89.6, [{"name": "Kitchen", "signal": -65, "age": 0, "kind": "proxy"}]))
 
 
 class Sought(House):
@@ -198,7 +198,7 @@ class Page(House):
         for _ in range(2):
             self.receiver.say(STATION, packets.STATION, name="iQ Sense 100", signal=-50)
         self.stove.tick()
-        self.assertEqual(page.said("radio")[-1]["stations"], [{"name": "iQ Sense 100", "signal": -50, "via": "Kitchen", "age": 0}])
+        self.assertEqual(page.said("radio")[-1]["stations"], [{"address": STATION, "key": None, "name": "iQ Sense 100", "pairing": False, "signal": -50, "via": "Kitchen", "age": 0}])
         self.assertEqual(second()["suggests"], {"number": 2, "name": "Probe 2"})
         await page.do("probe/add", address=TWO)
         await self.settle()

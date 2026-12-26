@@ -6,6 +6,7 @@
 import json
 import re
 import unittest
+from unittest import mock
 
 from alone import alerts, foods, forecast, kitchen, oven
 
@@ -458,6 +459,23 @@ class Beginning(unittest.TestCase):
                 k.probes["one"].hear(1000 + i * 60, a, [45, 46, 50, 60], 90, -90, "x")
             self.assertEqual(k.view(1240)["probes"][0]["seen"], seen)
             self.assertEqual(k.start("one", "beef-roast", None, [], "Somebody", 1240)["seen"], seen)
+
+
+class Long(unittest.TestCase):
+    def test_a_look_after_a_day_is_quick(self):
+        """It is taken every 5 seconds and for every page. The beginning is looked for once for each reading, not for each look."""
+        k = new_kitchen()
+        for i in range(24 * 240):
+            k.probes["one"].hear(T0 + i * 15, 225 + i % 7, [60 + i / 50, 62 + i / 50, 65 + i / 50, 70 + i / 50], 90, -60, "x")
+        now = T0 + 24 * 3600
+        k.start("one", "brisket", 203, [], "Somebody", now)
+        k.view(now)
+        with mock.patch.object(kitchen.Probe, "_since_when", autospec=True, side_effect=kitchen.Probe._since_when) as looked:
+            for _ in range(10):
+                self.assertEqual(k.view(now)["probes"][0]["began"], T0)
+            self.assertEqual(looked.call_count, 0)
+            k.probes["one"].hear(now + 15, 72, [100, 100, 100, 100])
+            self.assertIsNone(k.view(now + 15)["probes"][0]["began"])
 
 
 class Stored(unittest.TestCase):

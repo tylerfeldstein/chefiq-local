@@ -4,6 +4,7 @@ oven, one steak that rests, and three from before. Add the thermometers of confi
     uv run --no-project --python 3.14 --with numpy python tests/simulator/seed.py <config folder>
 
 and start it again. The two in configuration.yaml have to be those that are printed at the end, so that the curves go on where these stop.
+With --json they are printed as JSON; dev/house does all of this.
 """
 
 import json
@@ -37,7 +38,7 @@ def follow(k, key, food, target, rows, began, until, out=None):
             return
 
 
-def main(folder):
+def main(folder, as_json):
     entries = json.loads((folder / ".storage/core.config_entries").read_text())["data"]["entries"]
     taken = sorted((s["data"] for e in entries if e["domain"] == "chefiq_local" for s in e["subentries"]), key=lambda one: one["number"])[:2]
     k, now = kitchen.Kitchen(), time.time()
@@ -57,9 +58,12 @@ def main(folder):
     question = k.question(cook)
     k.answer(cook, forecast.forecast(**question), now, question["rows"][-1][0])
     (folder / ".storage/chefiq_local").write_text(json.dumps({"version": 2, "minor_version": 1, "key": "chefiq_local", "data": k.dump()}))
+    if as_json:
+        print(json.dumps([{"name": one["name"], "address": one["address"], **settings} for one, settings in zip(taken, (ROAST, STEAK), strict=True)]))
+        return
     for one, settings in zip(taken, (ROAST, STEAK), strict=True):
         print(f"        - {{name: {one['name']}, address: \"{one['address']}\", " + ", ".join(f"{word}: {value}" for word, value in settings.items()) + "}")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), "--json" in sys.argv)

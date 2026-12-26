@@ -1,10 +1,11 @@
-"""Taking in thermometers from Settings: the one that Home Assistant found by itself, one that is sought, and what can be changed later."""
+"""Taking in thermometers and pairing base stations from Settings: the one that Home Assistant found by itself, one that is sought, and what can
+be changed later."""
 
 import asyncio
 
 import probatio as vol
 
-from homeassistant.config_entries import SOURCE_USER, ConfigFlow, ConfigSubentryData, ConfigSubentryFlow, FlowType, OptionsFlow
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState, ConfigFlow, ConfigSubentryData, ConfigSubentryFlow, FlowType, OptionsFlow
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN, callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.selector import (
@@ -12,8 +13,8 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from . import probes
-from .const import DOMAIN, PROBE, TITLE
+from . import probes, station
+from .const import DOMAIN, PROBE, STATION, TITLE
 from .kitchen import Refused
 from .radio import Radio
 
@@ -61,7 +62,7 @@ class CookFlow(Listens, ConfigFlow, domain=DOMAIN):
     @classmethod
     @callback
     def async_get_supported_subentry_types(cls, config_entry):
-        return {PROBE: ThermometerFlow}
+        return {PROBE: ThermometerFlow, STATION: StationFlow}
 
     @staticmethod
     @callback
@@ -179,12 +180,53 @@ class ThermometerFlow(Listens, ConfigSubentryFlow):
         now = {"number": one.data["number"], "name": one.data["name"], "color": list(bytes.fromhex(one.data["color"][1:]))}
         if user_input is not None:
             try:
-                probes.change(self.hass, self._get_entry(), probes.key_of(one.data["address"]), int(user_input["number"]), user_input["name"], f"#{bytes(user_input['color']).hex()}")
+                probes.change(self.hass, self._get_entry(), probes.key_of(one.data["address"]), int(user_input["number"]), user_input.get("name", ""), f"#{bytes(user_input['color']).hex()}")
                 return self.async_abort(reason="reconfigure_successful", translation_domain=HOMEASSISTANT_DOMAIN)
             except Refused as err:
                 now, errors["base"] = user_input, err.code
-        fields = {vol.Required("number"): NUMBER, vol.Required("name"): vol.All(str, vol.Length(max=40)), vol.Required("color"): ColorRGBSelector()}
+        fields = {vol.Required("number"): NUMBER, vol.Optional("name"): vol.All(str, vol.Length(max=40)), vol.Required("color"): ColorRGBSelector()}
         return self.async_show_form(step_id="reconfigure", data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), now), errors=errors)
+
+
+class StationFlow(ConfigSubentryFlow):
+    """Pairs with a base station, or changes one."""
+
+    _pairing = None
+
+    async def async_step_user(self, user_input=None):
+        entry = self._get_entry()
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="not_loaded")
+        if entry.runtime_data.radio.problem() == "none":
+            return self.async_abort(reason="no_receiver")
+        if user_input is None and not self._pairing:
+            return self.async_show_form(step_id="user", data_schema=vol.Schema({}))
+        if not self._pairing:
+            self._pairing = self.hass.async_create_background_task(entry.runtime_data.pair(lambda step, **more: None), "chefiq_local pairing")
+        if not self._pairing.done():
+            return self.async_show_progress(step_id="user", progress_action="pair", progress_task=self._pairing)
+        return self.async_show_progress_done(next_step_id="paired")
+
+    async def async_step_paired(self, user_input=None):
+        """The end, or what went wrong, and once more from the beginning."""
+        if user_input is not None:
+            self._pairing = None
+            return await self.async_step_user(user_input)
+        try:
+            one, new = self._pairing.result()
+        except Refused as err:
+            return self.async_show_form(step_id="paired", data_schema=vol.Schema({}), errors={"base": err.code})
+        if not new:
+            return self.async_abort(reason="paired_again", description_placeholders={"name": one["name"]})
+        return self.async_create_entry(title=one["name"], data=one, unique_id=one["address"])
+
+    async def async_step_reconfigure(self, user_input=None):
+        one = self._get_reconfigure_subentry()
+        if user_input is not None:
+            station.change(self.hass, self._get_entry(), probes.key_of(one.data["address"]), user_input["name"], user_input["use"])
+            return self.async_abort(reason="reconfigure_successful", translation_domain=HOMEASSISTANT_DOMAIN)
+        fields = {vol.Required("name", default=one.data["name"]): vol.All(str, vol.Length(1, 40)), vol.Required("use", default=one.data["use"]): bool}
+        return self.async_show_form(step_id="reconfigure", data_schema=vol.Schema(fields))
 
 
 class CookOptions(OptionsFlow):

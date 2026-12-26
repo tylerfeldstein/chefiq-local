@@ -47,4 +47,16 @@ def status(protocol, address, battery=100, chip=70):
     return _packet(3, 4, _address(address)) if protocol == 4 else None
 
 
-STATION = bytes.fromhex("5075") + bytes(range(1, 20))   # as long as what an iQ Sense says, but its content is invented
+STATION = bytes.fromhex("5075") + bytes(range(1, 18)) + b"\x05"   # as long as what an iQ Sense says, but its content is invented, except for the end
+STATION_OPENS = STATION[:-1] + b"\x01"                            # somebody may pair with it
+
+
+def report(address, number, tips, air, docked=False, moment=0, signal=-45, battery=90, chip=77, linked=True):
+    """What a base station says about a probe over a connection, in the layout of a real one with firmware 4.2.3. None in tips: no reading."""
+    def number_of(value):
+        return struct.pack("<f", float("nan") if value is None else value)
+    food = min((t for t in tips if t is not None), default=None)
+    rows = [(0x19, 1, bytes([number])), (0x10, 0x0D, _address(address)), (0x15, 0x0B, b"INVENTED"), (0x17, 0x0B, f"Probe {number}".encode()), (0x18, 1, bytes([linked])), (0x20, 1, bytes([not docked])),
+            (0x00, 6, struct.pack("<I", moment)), (0x21, 1, struct.pack("b", signal)), (0x22, 1, bytes([battery])), (0x23, 9, number_of(chip)), (0x24, 9, number_of(food)), (0x25, 9, number_of(air)),
+            *((0x28 + i, 9, number_of(tip)) for i, tip in enumerate(tips)), (0x2C, 9, number_of(air)), (0x1D, 1, b"\x07")]
+    return b"".join(struct.pack("<HBB", tag, kind, len(value)) + value for tag, kind, value in rows)

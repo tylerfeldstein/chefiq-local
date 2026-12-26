@@ -7,18 +7,18 @@ import logging
 import time
 
 from homeassistant.components.bluetooth import async_rediscover_address
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, UnitOfTemperature
 from homeassistant.core import CoreState, callback
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
 
-from . import alerts, phones, probes
-from .const import DOCS, DOMAIN, PAGES, SEEKERS, TITLE
+from . import alerts, phones, probes, station
+from .const import DOCS, DOMAIN, PAGES, PROBE, SEEKERS, STATION, TITLE
 from .foods import menu
 from .forecast import carryover, forecast
-from .kitchen import Kitchen
+from .kitchen import Kitchen, Refused, key_of
 from .panel import Panel
-from .radio import Radio
+from .radio import TEMPERATURES, Radio
 from .store import CookStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,7 +35,8 @@ class Stove:
         self.hass, self.entry, self.version = hass, entry, version
         self.kitchen, self.store, self.panel = Kitchen(), CookStore(hass), Panel(hass)
         self.radio = Radio(hass, self.heard)
-        self.adders = []          # what adds the entities of a probe, one for each platform
+        self.stations = {}        # key -> Station: the base stations that were paired
+        self.adders = []          # (what for, what adds its entities), for each platform
         self.entities = set()
         self.cards = {}           # (phone, tag) -> (moment, news) that was sent last
         self.turns = defaultdict(asyncio.Lock)   # phone -> its messages go out one after the other
@@ -73,14 +74,17 @@ class Stove:
         for probe in self.kitchen.probes.values():
             self.radio.follow(probe.address)
         self.radio.start()
+        self.relays()
         self.ends = [async_track_time_interval(self.hass, self.tick, timedelta(seconds=TICK), cancel_on_shutdown=True),
-                     self.hass.bus.async_listen("mobile_app_notification_action", self.pressed)]
+                     self.hass.bus.async_listen("mobile_app_notification_action", self.pressed),
+                     self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self.hang_up)]
         self.greet()
         self.tell_seekers()
 
     async def stop(self, save=True):
         for end in self.ends:
             end()
+        await self.hang_up()
         self.radio.stop()
         self.panel.hide()
         if self.telling:
@@ -91,6 +95,10 @@ class Stove:
             page.tell({"type": "away"})
         if save:
             await self.store.async_save(self.kitchen.dump())
+
+    async def hang_up(self, _=None):
+        """Lets go of the base stations, so that they can be reached by somebody else."""
+        await asyncio.gather(*(one.end() for one in self.stations.values()))
 
     # ---- what was set ----
 
@@ -124,14 +132,36 @@ class Stove:
             if new:
                 if self.ends:   # not before the stored readings are there, or they would take the place of what is heard
                     self.radio.follow(one.data["address"])
-                for add in self.adders:
-                    add(key, one.subentry_id)
-        names = {key: one.data["name"] for key, one in wanted.items()} | {self.entry.entry_id: self.title}
+                for kind, add in self.adders:
+                    if kind == PROBE:
+                        add(key, one.subentry_id)
+        if self.ends:
+            self.relays()
+        names = {key: one.data["name"] for key, one in (wanted | station.listed(self.entry)).items()} | {self.entry.entry_id: self.title}
         for device in dr.async_entries_for_config_entry(registry := dr.async_get(self.hass), self.entry.entry_id):
             if name := next((names[key] for domain, key in device.identifiers if domain == DOMAIN and key in names), None):
                 registry.async_update_device(device.id, name=name)
         if self.panel.base:
             self.entry.async_create_task(self.hass, self.panel.show(self.title, self.entry.options.get("sidebar", True)))
+
+    @callback
+    def relays(self):
+        """Makes the base stations fit to the entry."""
+        wanted = station.listed(self.entry)
+        for key in [key for key in self.stations if key not in wanted]:
+            gone = self.stations.pop(key)
+            del self.radio.relays[gone.address]
+            self.trouble(f"station_stuck_{key}", False)
+            self.hass.async_create_background_task(gone.end(for_good=True), "chefiq_local unpair")   # it goes on when the entry is unloaded
+        for key, one in wanted.items():
+            if key in self.stations:
+                self.stations[key].set(one.data["name"], one.data["use"])
+                continue
+            self.stations[key] = self.radio.relays[one.data["address"]] = station.Station(self.hass, one.data, self.radio.passed_on, self.changed)
+            self.stations[key].work()
+            for kind, add in self.adders:
+                if kind == STATION:
+                    add(key, one.subentry_id)
 
     @callback
     def synced(self):
@@ -143,14 +173,15 @@ class Stove:
         self.changed()
 
     @callback
-    def adds(self, make, async_add_entities):
-        """A platform says how the entities of a probe are made: now for those that are there, later for one that is taken in."""
+    def adds(self, make, async_add_entities, kind=PROBE):
+        """A platform says how the entities of a probe or a base station are made: now for those that are there, later for one that is taken in."""
         def add(key, subentry_id):
             async_add_entities(make(self, key), config_subentry_id=subentry_id)
-        self.adders.append(add)
-        for key, one in probes.listed(self.entry).items():
-            if key in self.kitchen.probes:
-                add(key, one.subentry_id)
+        self.adders.append((kind, add))
+        if kind == PROBE:   # the base stations come when all platforms are there
+            for key, one in probes.listed(self.entry).items():
+                if key in self.kitchen.probes:
+                    add(key, one.subentry_id)
 
     # ---- the probes ----
 
@@ -160,17 +191,53 @@ class Stove:
             self.seekers_soon()
             return
         now = time.time()
-        source, signal = voice.best(now)
-        probe.facts.update(model=packet.model, protocol=packet.protocol, sensors=packet.sensors)
-        for word in ("food", "chip"):
+        for word in ("model", "protocol", "sensors", "food", "chip"):
             if (value := getattr(packet, word)) is not None:
                 probe.facts[word] = value
-        if packet.kind == 1:
-            probe.facts["missing"] = [i + 1 for i, tip in enumerate(packet.tips[:packet.sensors]) if tip is None]
+        self.seekers_soon()
+        if voice.dock:   # it is charging and measures nothing
+            probe.battery = probe.battery if packet.battery is None else packet.battery
+            return
+        source, signal = voice.best(now)
+        if packet.kind == TEMPERATURES:
+            probe.facts["missing"] = [i + 1 for i, tip in enumerate(packet.tips[:probe.facts["sensors"]]) if tip is None]
         if probe.hear(now, packet.air, packet.tips, packet.battery, signal, source and self.radio.name(source)):
             self.tell({"type": "reading", "probe": probe.key, "row": probe.trail[-1]})
             self.store.soon(self.kitchen)
-        self.seekers_soon()
+
+    @callback
+    def look_into_docks(self):
+        """Only a base station can say that a probe lies in its dock, and only while it is connected. One that is heard is out."""
+        now = time.time()
+        for probe in self.kitchen.probes.values():
+            voice = self.radio.voices.get(probe.address)
+            if voice and voice.dock:
+                probe.docked = voice.dock in self.radio.relays and self.radio.relays[voice.dock].connected or None
+            else:
+                probe.docked = None if probe.quiet(now) else False
+
+    # ---- the base stations ----
+
+    async def pair(self, tell, address=None):
+        """Pairs with this base station, or with any whose button is pressed. tell(step, more) hears how far it is. The answer: its data, and whether
+        it is a new one. One that was paired before and does not get a connection, as after it was reset, is paired again."""
+        def there():
+            if (one := self.stations.get(key_of(address))) and one.connected:
+                raise Refused("known", "This base station is paired already")
+            return one
+        if address:
+            there()
+        tell("waiting", left=station.PRESSED)
+        address, name = await station.pressed(self.hass, address)
+        tell("connecting")
+        if old := there():
+            await old.rest()
+        try:
+            await station.bond(self.hass, address, name)
+        finally:
+            if old:
+                old.work()
+        return station.data(address, name), not old
 
     # ---- the pages ----
 
@@ -193,12 +260,19 @@ class Stove:
             page.tell(self.now(page.user))
 
     def now(self, user, view=None):
-        """view: the same for every page, so it is made once. Only those who manage the thermometers see their addresses."""
+        """view: the same for every page, so it is made once. Only those who manage the thermometers and base stations see their addresses."""
         view = view or self.view()
-        return {**view, "probes": [{**probe, "address": self.kitchen.probes[probe["key"]].address} for probe in view["probes"]]} if user.is_admin else view
+        if not user.is_admin:
+            return view
+        return {**view, "probes": [{**probe, "address": self.kitchen.probes[probe["key"]].address} for probe in view["probes"]],
+                "stations": [{**one, "address": self.stations[one["key"]].address} for one in view["stations"]]}
 
     def view(self):
+        self.look_into_docks()
         view = {"type": "now", **self.kitchen.view(time.time())}
+        view["stations"] = [{"key": key, "name": one.name, "use": one.use, "connected": one.connected, "heard": one.heard and round(one.heard), "signal": one.signal,
+                             "via": one.source and self.radio.name(one.source), "probes": [p.key for p in self.kitchen.probes.values() if p.address in one.members]}
+                            for key, one in self.stations.items()]
         for probe in view["probes"]:
             probe["reach"] = self.radio.reach(self.kitchen.probes[probe["key"]].address)
         return view
@@ -255,6 +329,7 @@ class Stove:
         self.radio.tidy()
         if self.units():
             self.greet()
+        self.look_into_docks()
         try:
             due = self.kitchen.tick(now)
             self.fine("tick")
@@ -288,7 +363,8 @@ class Stove:
 
     async def ask(self, now):
         kitchen = self.kitchen
-        for cook in list(kitchen.cooks.values()):
+        # The one that waits for the longest time first, or on a slow computer, where only one has its turn, it would always be the same
+        for cook in sorted(kitchen.cooks.values(), key=lambda cook: cook["asked"]):
             try:
                 if not cook["asked"] or (now - cook["asked"] >= ASK_EVERY and self.hass.loop.time() >= self.rest_until):
                     cook["asked"] = now
@@ -366,6 +442,8 @@ class Stove:
             voice = self.radio.voices.get(probe.address)
             self.trouble(f"unknown_packets_{key}", bool(voice and voice.unknown_since and now - voice.unknown_since > UNKNOWN), "unknown_packets", {"name": probe.name},
                          learn_more_url=f"{DOCS}developers/protocol.md")
+        for key, one in self.stations.items():
+            self.trouble(f"station_stuck_{key}", one.stuck(), "station_stuck", {"name": one.name}, learn_more_url=f"{DOCS}reach.md")
 
     @callback
     def trouble(self, name, there, key=None, words=None, fixable=False, data=None, learn_more_url=None):

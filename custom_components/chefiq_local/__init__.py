@@ -1,7 +1,8 @@
 """Chef iQ (local): cooks with the wireless thermometers of Chef iQ, without an account and without a cloud.
 
 The probes say their temperatures aloud over Bluetooth about every second, to anybody. Home Assistant hears them with every receiver it
-has, and chefiq-ble, the library of its own Chef iQ integration, reads them. So there is no pairing: a probe is taken in, not connected to.
+has, and chefiq-ble, the library of its own Chef iQ integration, reads them. So there is no pairing: a probe is taken in, not connected to. Only a base station, which can pass on what the
+probes say, is paired (station.py).
 
 radio.py hears the probes, kitchen.py follows the cooks, forecast.py says when they are done, alerts.py writes to the phones, stove.py brings
 them together. The page is in frontend/ and speaks with commands.py.
@@ -12,7 +13,7 @@ from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.loader import async_get_integration
 
-from . import actions, alerts, commands, phones, probes
+from . import actions, alerts, commands, phones, probes, station
 from .const import DOMAIN, PAGES, PLATFORMS, SEEKERS
 from .store import CookStore, cooks_in
 from .stove import Stove, cleared
@@ -60,6 +61,8 @@ async def async_remove_entry(hass, entry):
     ir.async_delete_issue(hass, DOMAIN, "store_broken")
     for one in probes.listed(entry).values():
         async_rediscover_address(hass, one.data["address"])
+    for one in station.listed(entry).values():
+        hass.async_create_background_task(station.unpair(hass, one.data["address"]), "chefiq_local unpair")
 
 
 async def _clear(hass, phone, tag):

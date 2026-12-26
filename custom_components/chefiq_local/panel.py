@@ -56,7 +56,8 @@ class Panel:
             _LOGGER.error("The page has no address: /%s and /%s are both used by something else", *PATHS)
             return
         await panel_custom.async_register_panel(self.hass, frontend_url_path=self.path, webcomponent_name="chefiq-page", sidebar_title=title if sidebar else None,
-                                                sidebar_icon="mdi:thermometer-probe" if sidebar else None, module_url=f"{self.base}/page.js", config={"title": title})
+                                                sidebar_icon="mdi:thermometer-probe" if sidebar else None, module_url=f"{self.base}/page.js", config={"title": title},
+                                                handle_safe_area=True)   # the page itself goes up to the edges of the screen
 
     def hide(self):
         if self.shown:
