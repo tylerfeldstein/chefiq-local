@@ -1,7 +1,7 @@
 # Install Chef iQ (local)
 
 By the end of this guide a thermometer is in your list and the page **Cook** is in the sidebar of Home Assistant. It takes a few
-minutes and one restart.
+minutes.
 
 ## Before you start
 
@@ -30,14 +30,17 @@ Adding an address needs a GitHub account, which is free.
    If the button doesn't find your Home Assistant, open **Settings > Marketplace** yourself, select **Add from link**, and enter
    `https://github.com/tylerfeldstein/chefiq-local`.
 2. The first time, the Marketplace says what software from other people can do to your system and asks whether you agree. It also
-   asks you to connect GitHub: it shows a code, which you enter on the page of GitHub that it links to. Then open the button
+   asks you to connect GitHub: it shows a code, which you enter on the page of GitHub that it links to. Afterwards a red line
+   may still say **Connect GitHub to add the custom repository**. Nothing went wrong: select **Retry** below it, or open the button
    above once more.
-3. Confirm that you want to add the repository. On the page of **Chef iQ (local)**, select **Install**, and confirm it.
-4. Select **Restart Home Assistant**. It loads new integrations only when it starts.
+3. Select **Add** when it asks whether to add the repository. On the page of **Chef iQ (local)**, select **Install**, and confirm it.
+4. **Set up Cook** opens by itself, without a restart. Take a thermometer out of its dock, select **Submit**, and wait. The search
+   takes up to a minute. Then choose your thermometer, and select **Submit** and **Finish**.
 
-I haven't gone through these steps with this repository yet. The names of the buttons come from Home Assistant 2026.12.
+If you closed the setup, select **Set up** on the same page. I went through these steps with Home Assistant 2026.12.3.
 
-Go on with [Add the first thermometer](#add-the-first-thermometer).
+**Cook** is now in the sidebar with your thermometer in it. [The first run](#the-first-run) says what else the page can set up, and
+[Add the first thermometer](#add-the-first-thermometer) how to add another one.
 
 ## Install it by hand
 

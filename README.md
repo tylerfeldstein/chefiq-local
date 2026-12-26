@@ -90,11 +90,11 @@ others carry on, so you can [carry a thermometer from room to room](docs/reach.m
 You need Home Assistant 2026.12 or later, and something in it that hears Bluetooth: an adapter in the computer it runs on, or a
 [Bluetooth proxy](docs/reach.md) in the kitchen.
 
-1. Open this repository in the Marketplace of Home Assistant, select **Install**, and restart Home Assistant.
+1. Open this repository in the Marketplace of Home Assistant, and select **Install**. The setup opens by itself.
 
    [![Open Chef iQ (local) in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tylerfeldstein&repository=chefiq-local&category=integration)
 
-2. Take a thermometer out of its dock. Home Assistant finds it and offers it under **Settings > Devices & services**.
+2. Take a thermometer out of its dock and let the setup look for it. More of them show up under **Settings > Devices & services**.
 3. Open **Cook** in the sidebar and put the probe in the food.
 
 **[Install Chef iQ (local)](docs/install.md)** shows every step, also without the Marketplace.
