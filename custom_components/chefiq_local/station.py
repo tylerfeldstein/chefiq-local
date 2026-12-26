@@ -183,10 +183,11 @@ class Station:
         self.failures, self.trouble = 0, None   # in a row, and what kind the last one was
         self.since = hass.loop.time()         # connected, or not, since then
         self._voice, self._sounds = Voice(self.address), asyncio.Event()
-        if info := bluetooth.async_last_service_info(hass, self.address, connectable=False):
-            self._voice.at, self.source, self.signal = time.time() - (bluetooth.MONOTONIC_TIME() - info.time), info.source, info.rssi
+        if info := bluetooth.async_last_service_info(hass, self.address, connectable=False):   # not its time, see _broadcast
+            self.source, self.signal = info.source, info.rssi
         self._task = self._before = None      # what keeps the connection, and the one that is saying goodbye
         self._told = self._unpair = False
+        self._end = None                      # stops the listening
         self._end = bluetooth.async_register_advertisement_callback(hass, self._broadcast, self.address)
 
     @property
@@ -229,6 +230,8 @@ class Station:
 
     @callback
     def _broadcast(self, info):
+        if not self._end:   # known from before: at a start Home Assistant says "now" about all that the computer is paired with, also about one that is off
+            return
         self._voice.at = now = time.time()
         self._voice.heard_by(info, now)
         self.source, self.signal = self._voice.best(now)
@@ -314,6 +317,8 @@ class Station:
             self.members = dict.fromkeys(self.members)
         if connected != self.connected:
             self.connected, self.since = connected, self.hass.loop.time()
+            if connected:
+                self._voice.at = time.time()
             self._changed()
 
     def _say(self, connected):

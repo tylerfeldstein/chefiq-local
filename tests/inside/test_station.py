@@ -79,7 +79,7 @@ class Stations(House):
         await self.until(lambda: len(page.said("pairing")) == 3)
         self.assertEqual(page.said("pairing"), [{"type": "pairing", "step": "waiting", "left": 3}, {"type": "pairing", "step": "connecting"}, {"type": "pairing", "step": "done"}])
         await self.until(lambda: self.now()["connected"])
-        self.assertEqual(self.now(), {"key": BASE, "name": "iQ Sense 100", "use": True, "connected": True, "heard": mock.ANY, "signal": -58, "via": "Kitchen", "probes": []})
+        self.assertEqual(self.now(), {"key": BASE, "name": "iQ Sense 100", "use": True, "connected": True, "heard": round(self.now()["heard"]), "signal": -58, "via": "Kitchen", "probes": []})
         self.assertEqual((self.stove.now(self.admin)["stations"][0]["address"], "address" in self.stove.now(self.guest)["stations"][0]), (STATION, False))
         self.report()
         self.stove.changed()
@@ -250,6 +250,19 @@ class Stations(House):
         self.assertEqual((self.probe()["docked"], self.probe()["dock_seen"]), (False, None))
         self.later += 3600
         self.assertIsNone(self.probe()["docked"])   # it came out, so nobody knows where it went
+        self.assertEqual(self.complaints(), [])
+
+    async def test_what_bluetooth_only_remembers_was_not_heard(self):
+        """Home Assistant passes on what it knows of a paired device when somebody begins to listen, after a start with the time of the start."""
+        await self.taken(ONE)
+        await self.paired()
+        self.base.switch(False)
+        await self.until(lambda: not self.now()["connected"])
+        await self.hass.config_entries.async_reload(self.entry.entry_id)
+        await self.settle()
+        self.assertEqual((self.now()["connected"], self.now()["heard"]), (False, None))
+        self.base.switch(True)
+        await self.until(lambda: self.now()["heard"] and self.now()["connected"])
         self.assertEqual(self.complaints(), [])
 
     async def test_strangers_are_offered(self):
