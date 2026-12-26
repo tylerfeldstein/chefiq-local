@@ -73,6 +73,7 @@ test("one is changed, from its line in Settings", async () => {
   await until(async () => { const three = (await now()).probes.at(-1); return three.number === 7 && three.name === "Smoker"; }, 5, "the change");
   assert.deepEqual((await taken()).map((s) => s.title), ["Probe 1", "Probe 2", "Smoker"]);
   await page.press("Close");
+  await until(async () => !(await page.text()).includes("Reconfiguration was successful"), 5, "the dialog to be gone");   // until then it takes the next press
   await page.press({ text: "Change thermometer", near: "Smoker" });
   await page.see("Leave it empty");
   await page.press({ selector: "input[type=text]" });
