@@ -70,10 +70,13 @@ newest. When the target is reached the card turns red, and when the cook ends it
 | When | How |
 |---|---|
 | About ten minutes before the end, or 4 °F before it | An ordinary notification |
-| The target is reached | The alarm. It rings through silence on an iPhone, and at alarm volume on Android. Its button **It is out** tells the page, so you don't have to open it. |
+| The target is reached | The alarm. It rings through silence on an iPhone, and at alarm volume on Android. Its button **It is out** tells the page, so you don't have to open it. If nobody does anything, it rings again after two and after five minutes. |
 | The thermometer wasn't heard for ten minutes while food cooks | A notification that an iPhone marks as time-sensitive |
 | The oven has gone cold, below 120 °F for nine minutes, and the food isn't near its target | The same |
 | The thermometer wasn't heard for ten minutes while food rests | An ordinary notification, because the rest is no longer recorded |
+
+The alarm rings up to three times, because a message can get lost on its way and Home Assistant doesn't learn of it. **It is
+out**, another target, or an air that cools down around the food ends that.
 
 The target has to be reached by two readings in a row, so a single wrong one doesn't ring. If you want something else to happen,
 such as a lamp that turns red, an [automation](automations.md) can do that.

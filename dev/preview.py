@@ -149,7 +149,7 @@ class Room:
             for row in probe.trail:
                 row[0] -= seconds
         for cook in self.k.cooks.values():
-            for word in ("began", "entered", "out", "asked", "above", "cool", "bare"):
+            for word in ("began", "entered", "out", "asked", "above", "cool", "bare", "rang"):
                 if cook.get(word):
                     cook[word] -= seconds
             cook["forecast"], cook["said"] = None, [[at - seconds, then - seconds] for at, then in cook["said"]]

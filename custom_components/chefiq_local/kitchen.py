@@ -20,6 +20,7 @@ LOST = 600             # and after this long, somebody who cooks is told
 HOT = 95               # °F. Air above this means that the probe is in an oven or on a grill
 SOON = 600             # seconds before the alert temperature that the phones hear of it
 NEAR = 4               # or this many degrees
+RINGS = (120, 300)     # seconds after which the alarm rings again if nobody did anything: a message can get lost, and Home Assistant does not say so
 OPEN = 180             # seconds that the air has to stay cool to count as "it is out": a look into the oven is shorter
 FORGET = 8 * 3600      # a cook is over when its probe was not heard for this long
 REST = 12 * 3600       # or this long after it came out: a brisket may rest over night
@@ -45,7 +46,7 @@ class Refused(ValueError):
 
 # What a cook knows besides its product, its alert and its phones
 BLANK = {"seen": True, "stage": "cooking", "out": None, "pulled": None, "peak": None, "spot": None, "middle": None, "outside": [], "told": [], "forecast": None, "asked": 0, "above": 0, "cool": None, "bare": None,
-       "marks": [], "rest": None, "said": [], "by_itself": False}
+       "rang": None, "rings": 0, "marks": [], "rest": None, "said": [], "by_itself": False}
 
 
 def thin(rows, points):
@@ -254,7 +255,7 @@ class Kitchen:
         fits = before is None or food == cook["food"] or food not in FOODS or FOODS[food]["span"][0] <= before <= FOODS[food]["span"][1]
         self._set(cook, food, new.get("alert", before if fits else None), new.get("phones", cook["phones"]))
         if cook["alert"] != before:
-            cook.update(asked=0, forecast=None, above=0, told=[t for t in cook["told"] if t in ("lost", "cold")])
+            cook.update(asked=0, forecast=None, above=0, rang=None, told=[t for t in cook["told"] if t in ("lost", "cold")])
             if not cook["out"]:
                 cook["stage"] = "cooking"
         return cook
@@ -328,7 +329,7 @@ class Kitchen:
         core = self.core(cook)
         # The target sounds again, unless it is that warm already and everybody knows
         known = [t for t in cook["told"] if t not in ("soon", "reached", "rested") or (t != "rested" and core is not None and cook["alert"] is not None and core >= cook["alert"])]
-        cook.update(out=None, spot=None, stage="cooking", peak=None, pulled=None, asked=0, above=0, cool=None, bare=None, rest=None, by_itself=False, told=[*known, "stay"])
+        cook.update(out=None, spot=None, stage="cooking", peak=None, pulled=None, asked=0, above=0, cool=None, bare=None, rang=None, rest=None, by_itself=False, told=[*known, "stay"])
         return cook
 
     def end(self, probe, now):
@@ -450,7 +451,10 @@ class Kitchen:
                     self._rest(cook, probe, core)
                 else:
                     self._watch(cook, probe, core, probe.trail[-1][1], name, now, tell)
-            elif cook["out"] and silent > LOST and not cook["bare"] and not probe.docked:
+            if cook["rang"] and cook["stage"] == "reached" and not cook["cool"] and (again := sum(now - cook["rang"] >= wait for wait in RINGS)) > cook["rings"]:
+                cook["rings"] = again   # it is not news, so the automations do not hear of it
+                due.append((cook, "reached", name if core is None else f"{name} {degrees(core)}", f"It reached {self.goal(cook['alert'])} {minutes(now - cook['rang'])} ago."))
+            if cook["out"] and silent > LOST and not cook["bare"] and not probe.docked:
                 tell("rest", f"{name}: the rest is not recorded", f"{probe.name} was last heard {minutes(silent)} ago" + (f", at {degrees(core)}." if core else ".") + " It may be out of reach.")
             if (cook["out"] and now - cook["out"] > REST) or (cook["bare"] and now - cook["bare"] > BARE) or silent > FORGET:
                 self.end(cook["probe"], now)
@@ -489,6 +493,8 @@ class Kitchen:
             left = cook["forecast"]["likely"] - now if cook["forecast"] and not cook["forecast"]["rough"] else None
             if cook["stage"] != "reached" and said and cook["above"] and newest > cook["above"]:   # two readings in a row
                 cook["stage"] = "reached"
+                if "reached" not in cook["told"]:
+                    cook["rang"], cook["rings"] = now, 0
                 tell("reached", f"{name} {degrees(core)}", f"It reached {self.goal(alert)}.")
             elif cook["stage"] == "cooking" and core < alert and (core >= alert - NEAR or (left is not None and left <= SOON and core >= alert - 25)):
                 cook["stage"] = "soon"
@@ -568,7 +574,7 @@ class Kitchen:
             for row in probe.trail:
                 row[0] = round(row[0] + by)
         for cook in self.cooks.values():
-            for word in ("entered", "began", "out", "asked", "above", "cool", "bare"):
+            for word in ("entered", "began", "out", "asked", "above", "cool", "bare", "rang"):
                 cook[word] = moved(cook[word])
             for mark in cook["marks"]:
                 mark["at"] = round(mark["at"] + by)

@@ -5,7 +5,7 @@ import time
 
 from homeassistant.core import callback
 
-KEPT = ("food", "stage", "began", "entered", "out", "pulled", "peak", "alert", "above", "cool", "bare", "spot", "middle", "outside", "told", "asked", "seen", "by_itself", "rest", "said")
+KEPT = ("food", "stage", "began", "entered", "out", "pulled", "peak", "alert", "above", "cool", "bare", "rang", "rings", "spot", "middle", "outside", "told", "asked", "seen", "by_itself", "rest", "said")
 
 
 async def async_get_config_entry_diagnostics(hass, entry):

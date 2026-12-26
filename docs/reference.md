@@ -123,6 +123,7 @@ The names on each scale are in [Cooking](cooking.md#the-temperatures-it-suggests
 | Phones are told that it's silent | After 10 minutes |
 | **Soon** | 10 minutes before the likely time if the food is within 25 °F of its target, or 4 °F before the target |
 | **Take it out** | Two readings in a row at or above the target |
+| The alarm rings again | 2 and 5 minutes later, if nobody did anything and the air is still hot |
 | The food is marked as out | The air has been much cooler for 3 minutes and the middle is at most 8 °F below its target, or the probe was pulled out |
 | "The heat is gone" | The air was much cooler for 9 minutes and is below 120 °F |
 | The probe counts as pulled out | The middle falls by 8 °F or more within 3 minutes |

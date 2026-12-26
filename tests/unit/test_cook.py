@@ -266,6 +266,34 @@ class Pressed(unittest.TestCase):
         self.hear(126)
         self.assertEqual(self.told.count("reached"), 2)
 
+    def test_an_alarm_that_nobody_answers_rings_twice_more(self):
+        """A message can get lost, and nobody says so."""
+        self.hear(126)
+        self.k.news.clear()
+        self.hear(127, times=5)
+        self.assertEqual(self.told.count("reached"), 1)
+        self.hear(128, times=2)
+        self.assertEqual(self.told.count("reached"), 2)
+        [again] = [said for said in (self.k.tick(self.now + second) for second in range(0, 200, 5)) if said]
+        self.assertEqual(again[0][1:], ("reached", "Beef roast 128°", "It reached 125° 5 min ago."))   # also when the probe is silent now
+        self.hear(130, times=60)
+        self.assertEqual((self.told.count("reached"), self.k.news), (2, []))
+
+    def test_an_alarm_does_not_ring_again_when_somebody_did_something(self):
+        for what in (lambda: self.press("out", self.now), lambda: self.press("change", alert=140), lambda: self.hear(126, air=75), lambda: self.press("end", self.now)):
+            with self.subTest():
+                self.setUp()
+                self.hear(126)
+                what()
+                self.told.clear()
+                if "one" in self.k.cooks:
+                    self.hear(127, times=8, air=75 if self.k.cooks["one"]["cool"] else 300)
+                self.assertNotIn("reached", self.told)
+
+    def test_after_a_long_time_without_home_assistant_it_rings_once(self):
+        self.hear(126)
+        self.assertEqual([len(self.k.tick(self.now + 400 + second)) for second in (0, 5, 10)], [1, 0, 0])
+
     def test_it_does_not_sound_at_once_when_it_is_warm_enough_already(self):
         self.hear(126)
         self.press("out", self.now)
@@ -527,7 +555,7 @@ class Sensors(unittest.TestCase):
         """Protocol 2 and 3 say one temperature of the food. Everything works with it."""
         k = new_kitchen()
         cook, said = follow(k, [(t, a, None, None, None, air) for t, a, _, _, _, air in roast(hours=3)])
-        self.assertEqual([kind for _, kind, *_ in said], ["soon", "reached"])
+        self.assertEqual([kind for _, kind, *_ in said], ["soon", "reached", "reached", "reached"])   # and nobody took it out
         self.assertAlmostEqual(said[1][0], done(roast(hours=3)), delta=200)
 
 
@@ -536,7 +564,7 @@ class Phones(unittest.TestCase):
         k = new_kitchen()
         k.celsius = True
         _, said = follow(k, roast(hours=3), alert=129.2)
-        self.assertRegex(" ".join(said[-1][2:]), r"^Beef roast 54° It reached 54°\.$")
+        self.assertRegex(" ".join(next(one for one in said if one[1] == "reached")[2:]), r"^Beef roast 54° It reached 54°\.$")
         k.change("one", alert=130.1)
         self.assertEqual(k.goal(k.cooks["one"]["alert"]), "54.5°")
 
