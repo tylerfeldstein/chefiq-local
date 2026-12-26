@@ -81,8 +81,7 @@ one real base station, but the reconnecting has only been tested with a simulate
 
 When all thermometers are in their docks, Home Assistant leaves it alone, and it goes off after a while. Nothing can switch it
 on from afar. So before the next cook, press its power button once if it's off. The page reminds you of this when the base
-station isn't connected. After you switched it on it can take half a minute until it says **Connected**, because mine hung up
-three times in the first seconds before the connection held.
+station isn't connected. After you switched it on it can take a quarter of a minute until it says **Connected**.
 
 ## Let the maker's app have it
 

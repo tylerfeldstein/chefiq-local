@@ -25,7 +25,7 @@ class Station:
         self.on, self.opened, self.link = True, None, None
         self.bonds = set()          # the receivers that it lets in at any time
         self.fails = 0              # so many of the next connections break off
-        self.hangs_up = 0           # and after so many it hangs up at once, as the real one does when it was just switched on
+        self.breaks = 0             # and so many break off while they are made. Bleak tries again by itself then, but says that it was gone
         self.reports, self.tries, self.read = [], 0, []
         self.sleeps, self.connected = SLEEPS, None   # when it switches itself off, and when somebody connected last
 
@@ -79,6 +79,10 @@ class Client(BaseBleakClient):
         if station.fails:
             station.fails -= 1
             raise BleakError("The connection could not be established")
+        if station.breaks:
+            station.breaks -= 1
+            if self._disconnected_callback:
+                self._disconnected_callback()
         if self.receiver.source not in station.bonds:
             if not station.open:
                 raise BleakError("The device hung up")
@@ -120,9 +124,6 @@ class Client(BaseBleakClient):
     async def start_notify(self, characteristic, callback, **more):
         self._knows()
         self.told = callback
-        if self.station.hangs_up:
-            self.station.hangs_up -= 1
-            asyncio.get_running_loop().call_later(0.02, self.lost)
 
     async def stop_notify(self, characteristic):
         self.told = None
