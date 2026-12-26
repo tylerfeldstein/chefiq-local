@@ -108,7 +108,7 @@ You need Home Assistant 2026.12 or later, and something in it that hears Bluetoo
 | Older ones, protocols 2 and 3 | One sensor, air, battery | The same |
 | Base station iQ Sense, firmware 4.2.3 | What its thermometers say, their battery, and whether they are docked | One real one, paired through **Settings** with the adapter of a computer |
 
-Bluetooth proxies and the alarms and cards on Android haven't been tried on a device. If yours works, or doesn't, [tell me about
+The test alarm has worked on a real iPhone. Bluetooth proxies and the alarms and cards on Android haven't been tried on a device. If yours works, or doesn't, [tell me about
 it](https://github.com/tylerfeldstein/chefiq-local/issues/new/choose): a diagnostics file is enough to add a thermometer that
 isn't understood yet.
 
