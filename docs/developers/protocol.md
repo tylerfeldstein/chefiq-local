@@ -116,7 +116,7 @@ connect at any time, also in the closed state.
 
 On the one that was measured, this happened 1213 seconds after the last connection was made, although the connection still stood
 and reports came. A new connection begins the time again, so the integration makes one every 15 minutes while a thermometer is
-out of its dock. The characteristic `9c6fffc2-…` reads 1200, which fits. Nobody has tried to write to it, and the integration
+out of its dock. With that it was still on 22 minutes after a connection, when the measurement ended. The characteristic `9c6fffc2-…` reads 1200, which fits. Nobody has tried to write to it, and the integration
 doesn't.
 
 ### What it offers
