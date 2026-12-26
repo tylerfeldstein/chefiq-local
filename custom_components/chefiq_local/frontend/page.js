@@ -222,12 +222,12 @@ class ChefiqPage extends manage(HTMLElement) {
     if (!this.probes) { const why = this.off ? "off" : this.trouble; return why ? `<div class="empty">${this.corner()}<div class="idle" data-host="idle"></div><h1>${t(`${why}.title`)}</h1><p>${t(`${why}.text`)}</p></div>` : ""; }
     const screen = this.managed(); if (screen) return screen;
     const on = this.active;
-    if (!on.length) return this.empty() + this.earlier() + this.links();
-    if (on.length === 1) return this.solo(on[0]) + this.beside() + this.earlier() + this.links();
-    if (this.w >= 700) return `<div class="pair-wide" style="--n:${on.length === 2 || this.w < 1100 ? 2 : on.length === 4 ? 2 : 3}">${on.map((p) => this.half(p)).join("")}</div>${this.beside()}${this.earlier()}${this.links()}`;
+    if (!on.length) return this.empty() + this.wanted() + this.earlier() + this.links();
+    if (on.length === 1) return this.solo(on[0]) + this.wanted() + this.beside() + this.earlier() + this.links();
+    if (this.w >= 700) return `<div class="pair-wide" style="--n:${on.length === 2 || this.w < 1100 ? 2 : on.length === 4 ? 2 : 3}">${on.map((p) => this.half(p)).join("")}</div>${this.wanted()}${this.beside()}${this.earlier()}${this.links()}`;
     const p = this.chosen(on), c = this.cooks[p.key], says = this.says(p, c);
     return `${on.map((x) => this.duo(x)).join("")}<section class="probe" data-k="more" aria-label="${esc(p.name)}"><nav class="which ${on.length > 3 ? "many" : ""}" style="--n:${on.length}" aria-label="${t("which")}">${on.map((x) => this.tab(x, x === p)).join("")}</nav>
-      ${c ? this.scene(p, c) : ""}${says ? `<p class="says">${says}</p>` : ""}${this.facts(p, c)}${this.card(p, c)}</section>${this.beside()}${this.earlier()}${this.links()}`;
+      ${c ? this.scene(p, c) : ""}${says ? `<p class="says">${says}</p>` : ""}${this.facts(p, c)}${this.card(p, c)}</section>${this.wanted()}${this.beside()}${this.earlier()}${this.links()}`;
   }
   beside() { const free = this.warm.filter((p) => this.done(p)); return free.length ? `<div class="card" data-k="beside"><ul class="probes">${free.map((p) => this.spare(p)).join("")}</ul></div>` : ""; }
   chosen(on) { return on.find((x) => x.key === this.shown) ?? on[0]; }

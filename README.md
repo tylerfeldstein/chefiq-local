@@ -69,9 +69,12 @@ each moment that matters. You could turn the kitchen light red when the steak is
 
 ### Your base station, if you have one
 
-A closed oven holds back most of what a thermometer says. The iQ Sense stands beside the oven and hears it better, and Home
-Assistant can [pair with it](docs/base-station.md) and listen through it. It also knows when a thermometer lies in its dock.
-Everything works without one too.
+A closed oven holds back most of what a thermometer says. The iQ Sense stands beside the oven and extends the range: Home
+Assistant [pairs with it](docs/base-station.md) over Bluetooth and hears your thermometers through it. Keep it switched on and
+connected while you cook. It also knows when a thermometer lies in its dock. Everything works without one too.
+
+All your Bluetooth devices listen at the same time, and the strongest one is the source of a thermometer. If it drops out, the
+others carry on, so you can [carry a thermometer from room to room](docs/reach.md#carry-it-from-room-to-room).
 
 <p align="center">
   <picture>

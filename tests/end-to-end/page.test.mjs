@@ -97,6 +97,18 @@ test("a base station is paired on the page", async () => {
   await until(() => told.now.stations[0]?.connected, 40, "the connection");
 });
 
+test("the strongest is the source, and a base station that is off is missed", async () => {
+  await until(() => told.now.probes[0].reach.length > 1, 30, "several that hear it");
+  await home(); await phone.press({ text: "Reach" });
+  await phone.see("the strongest one is chosen as its source"); await phone.see("Source"); await picture(phone, "page-reach");
+  await simulate("station", { on: false });
+  await until(() => !told.now.stations[0].connected, 20, "it to be off");
+  await home(); await phone.see("Press its power button once"); await picture(phone, "page-wanted");
+  await simulate("station", { on: true });
+  await until(() => told.now.stations[0].connected, 90, "it to be back");
+  await until(async () => !(await phone.text()).includes("Press its power button once"), 10, "the reminder to go");
+});
+
 test("Home Assistant starts again while the page is open", async () => {
   await home(); await phone.see("Cooked before");
   await here.house.stop();

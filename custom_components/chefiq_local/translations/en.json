@@ -100,7 +100,7 @@
       "step": {
         "user": {
           "title": "Pair a base station",
-          "description": "A base station (iQ Sense) stands near the oven and passes on what the Bluetooth receivers of Home Assistant cannot hear. Thermometers work without one too. While Home Assistant is connected to it, the Chef iQ app cannot reach it over Bluetooth. Switch it on, and submit to begin."
+          "description": "A base station (iQ Sense) extends the range of your thermometers. It stands near the oven and passes on what the Bluetooth receivers of Home Assistant cannot hear. Keep it switched on and connected while you cook. Thermometers work without one too. While Home Assistant is connected to it, the Chef iQ app cannot reach it over Bluetooth. Switch it on, and submit to begin."
         },
         "paired": {
           "title": "That did not work"

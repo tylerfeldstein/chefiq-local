@@ -5,10 +5,12 @@ listen through it. You don't need one: everything in these guides works without 
 
 ## What it's good for
 
-- **It stands beside the oven.** A thermometer in a closed oven is weak at the other end of the house. In my kitchen the base
+- **It extends the range.** It stands beside the oven, and a thermometer in a closed oven is weak at the other end of the house. In my kitchen the base
   station heard the probes at -40 to -50 dBm, while a computer in another room got -78. So it passes on what your own receivers
   can't hear, as long as they hear the base station.
 - **It knows what is in its dock.** Without it, a docked thermometer and one that's out of reach look the same.
+
+For that it has to be switched on and connected to Home Assistant over Bluetooth while you cook.
 
 It's a second way to hear a thermometer and never the only one. When both the base station and a receiver hear it, the newest
 reading counts, and none is counted twice.
@@ -44,7 +46,7 @@ paired mine through the adapter of a computer. I haven't tried a proxy.
    minute, and Home Assistant takes that minute by itself.
 6. When it says that the base station is paired, you can put it back beside the oven:
 
-   <img src="images/station/paired.webp" width="320" alt="iQ Sense 100 is paired. It passes on the thermometers that it hears. You can put it back beside the oven.">
+   <img src="images/station/paired.webp" width="320" alt="iQ Sense 100 is paired. It extends the range of your thermometers now. Put it back beside the oven, and keep it switched on and connected while you cook.">
 
 If it doesn't work, the page says why. The most frequent reason is that the two presses were too far apart:
 
@@ -81,8 +83,12 @@ both: the 20 minutes, and that it stayed on past them after it was connected ane
 connects the same way, because this integration has only met simulated ones.
 
 When all thermometers are in their docks, Home Assistant leaves it alone, and it goes off after a while. Nothing can switch it
-on from afar. So before the next cook, press its power button once if it's off. The page reminds you of this when the base
-station isn't connected. After you switched it on it can take a quarter of a minute until it says **Connected**.
+on from afar. So before the next cook, press its power button once if it's off. The page **Cook** reminds you as soon as a
+thermometer is out of its dock and the base station isn't connected:
+
+<img src="images/station/wanted.webp" width="320" alt="Oven is not connected. Press its power button once, so that it extends the range while you cook.">
+
+After you switched it on it can take a quarter of a minute until it says **Connected**, and the reminder goes away.
 
 ## Let the maker's app have it
 

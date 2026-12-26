@@ -100,7 +100,7 @@
       "step": {
         "user": {
           "title": "Basisstation koppeln",
-          "description": "Eine Basisstation (iQ Sense) steht nah am Ofen und gibt weiter, was die Bluetooth-Empfänger von Home Assistant nicht hören. Thermometer gehen auch ohne sie. Solange Home Assistant mit ihr verbunden ist, erreicht die Chef-iQ-App sie nicht über Bluetooth. Schalte sie ein und sende ab, um anzufangen."
+          "description": "Eine Basisstation (iQ Sense) erweitert die Reichweite deiner Thermometer. Sie steht nah am Ofen und gibt weiter, was die Bluetooth-Empfänger von Home Assistant nicht hören. Lass sie beim Garen eingeschaltet und verbunden. Thermometer gehen auch ohne sie. Solange Home Assistant mit ihr verbunden ist, erreicht die Chef-iQ-App sie nicht über Bluetooth. Schalte sie ein und sende ab, um anzufangen."
         },
         "paired": {
           "title": "Das hat nicht geklappt"

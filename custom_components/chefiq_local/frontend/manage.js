@@ -95,6 +95,11 @@ export const manage = (Base) => class extends Base {
     if (!this.menu?.manage) return `<p class="admins">${t("admins")}</p>`;
     return `<nav class="card links" data-k="links" aria-label="${t("settings")}">${this.ways()}${this.entry("settings", t("settings.sub"))}</nav>`;
   }
+  // A base station that is off is missed as soon as a thermometer is in use, and only then: it goes off by itself when all are in their docks
+  wanted() {
+    const off = this.stations.filter((s) => s.use && !s.connected), used = Object.keys(this.cooks).length || this.probes.some((p) => p.heard && !p.docked && !this.quiet(p));
+    return used ? off.map((s) => `<div class="card note" role="status" data-k="wanted ${s.key}"><p>${t("station.wanted", { name: esc(s.name) })}</p></div>`).join("") : "";
+  }
   ways() { return this.entry("thermometers", [t("thermometers.sub", { n: this.probes.length }), this.stations.length && t("stations.sub", { n: this.stations.length })].filter(Boolean).join(", ")) + this.entry("phones", this.phones.length ? t("phones.sub", { n: this.phones.length }) : `<em>${t("phones.sub.none")}</em>`) + this.entry("reach", t("reach.sub")); }
   entry(screen, sub) { return `<button class="way" data-do="go" data-id="${screen}"><span><b>${t(`${screen}.title`)}</b><span>${sub}</span></span>${icon("right", 20)}</button>`; }
 
@@ -102,7 +107,7 @@ export const manage = (Base) => class extends Base {
   thermometersScreen() {
     return `<div class="card">${this.probes.length ? list(this.probes.map((p) => `<li data-k="${p.key}"><button class="way" data-do="probe" data-id="${p.key}">${badge(p)}<span><b>${esc(p.name)}</b><span class="${this.quiet(p) ? "amber" : ""}">${this.heardBy(p)}</span><span class="pairs">${p.docked || this.quiet(p) ? "" : strength(p.signal)}${p.battery == null ? "" : `<span class="${p.battery <= 20 ? "amber" : ""}">${t("battery.at", { n: percent(p.battery) })}</span>`}</span></span>${icon("right", 20)}</button></li>`)) : `<p>${t("thermometers.none")}</p>`}</div>
       <div class="keys" style="--cols:1fr"><button class="key red" data-do="go" data-id="add">${t("add.title")}</button></div><p class="quiet aside">${t("only_these")} ${t("broadcast")}</p>
-      <h2>${t("stations")}</h2>${this.stations.length ? `<div class="card">${list(this.stations.map((s) => `<li data-k="${s.key}"><button class="way" data-do="base" data-id="${s.key}"><span class="place">${shape(this.linked(s) ? "docked" : "quiet")}</span><span><b>${esc(s.name)}</b><span class="${s.use && !s.connected ? "amber" : ""}">${this.state(s)}</span><span class="pairs">${this.heardAt(s).map(([p, by]) => `<span class="strength">${badge(p)}${by ? strength(by.signal) : t(p.docked ? "stage.docked" : "hears_not")}</span>`).join("")}</span></span>${icon("right", 20)}</button></li>`))}</div>` : `<div class="card"><p>${t("station.none")}</p></div>`}
+      <h2>${t("stations")}</h2>${this.stations.length ? `<p class="quiet aside">${t("station.extends")}</p><div class="card">${list(this.stations.map((s) => `<li data-k="${s.key}"><button class="way" data-do="base" data-id="${s.key}"><span class="place">${shape(this.linked(s) ? "docked" : "quiet")}</span><span><b>${esc(s.name)}</b><span class="${s.use && !s.connected ? "amber" : ""}">${this.state(s)}</span><span class="pairs">${this.heardAt(s).map(([p, by]) => `<span class="strength">${badge(p)}${by ? strength(by.signal) : t(p.docked ? "stage.docked" : "hears_not")}</span>`).join("")}</span></span>${icon("right", 20)}</button></li>`))}</div>` : `<div class="card"><p>${t("station.none")}</p></div>`}
       <div class="keys" style="--cols:1fr"><button class="key" data-do="go" data-id="station">${t("station.title")}</button></div>`;
   }
   // A base station: whether it is in use and there, and [probe, how it hears it] for those it told of
@@ -135,7 +140,7 @@ export const manage = (Base) => class extends Base {
     return "";
   }
 
-  hearing(p, by) { return `<li data-k="${p.key}" class="plain">${badge(p)}<span><b>${esc(p.name)}</b></span>${by ? `<span class="sig">${strength(by.signal)}<small>${dbm(by.signal)}</small></span>` : `<span class="quiet">${t(p.docked ? "stage.docked" : this.quiet(p) ? "stage.quiet" : "hears_not")}</span>`}</li>`; }
+  hearing(p, by, best) { return `<li data-k="${p.key}" class="plain">${badge(p)}<span><b>${esc(p.name)}</b>${best ? `<span>${t("source")}</span>` : ""}</span>${by ? `<span class="sig">${strength(by.signal)}<small>${dbm(by.signal)}</small></span>` : `<span class="quiet">${t(p.docked ? "stage.docked" : this.quiet(p) ? "stage.quiet" : "hears_not")}</span>`}</li>`; }
 
   // ---- adding one ----
   addScreen() {
@@ -167,7 +172,7 @@ export const manage = (Base) => class extends Base {
     const { radio, pairing: now } = this; if (radio?.problem) return this.problem(radio.problem);
     if (now) return this.pairingCard(now);
     const some = (radio?.stations ?? []).filter((s) => s.address), waits = Date.now() - (this.sought ?? 0) > PATIENCE;
-    return `<div class="card"><ul class="good">${["use", "without", "app"].map((x) => `<li>${t(`station.why.${x}`)}</li>`).join("")}</ul></div>
+    return `<div class="card"><ul class="good">${["use", "on", "without", "app"].map((x) => `<li>${t(`station.why.${x}`)}</li>`).join("")}</ul></div>
       <div class="card"><h2>${t("station.found")}</h2>${some.length ? list(some.map((s) => { const mine = s.key && this.stations.find((x) => x.key === s.key), there = mine && (mine.connected || !mine.use); return `<li class="plain" data-k="${esc(s.address)}"><span><b>${esc(mine?.name ?? s.name)}</b>${strength(s.signal)}${s.pairing && !mine ? `<span>${t("station.open")}</span>` : ""}</span>${there ? `<span class="quiet">${t("station.known")}</span>` : `<button class="key ${mine ? "white" : "red"}" data-do="pair" data-id="${esc(s.address)}" aria-label="${esc(t("station.pair.this", { name: s.name }))}">${t(mine ? "station.again" : "station.pair")}</button>`}</li>`; }))
         : `<div class="seeks" role="status"><i></i>${t(radio ? "seeking" : "asking")}</div>${waits && radio ? `<h3>${t("station.nothing")}</h3><ol class="checks">${["on", "app", "near"].map((x) => `<li>${t(`station.check.${x}`)}</li>`).join("")}</ol>` : ""}`}</div>`;
   }
@@ -197,9 +202,9 @@ export const manage = (Base) => class extends Base {
   // ---- reach ----
   reachScreen() {
     const { radio } = this; if (!radio) return `<div class="card"><div class="seeks" role="status"><i></i>${t("asking")}</div></div>`;
-    const hears = (r) => this.probes.map((p) => this.hearing(p, p.docked || this.quiet(p) ? null : p.reach?.find((x) => x.name === r.name && (x.kind === "station") === (r.kind === "station"))));
+    const hears = (r) => this.probes.map((p) => { const by = p.docked || this.quiet(p) ? null : p.reach?.find((x) => x.name === r.name && (x.kind === "station") === (r.kind === "station")); return this.hearing(p, by, by && p.reach.length > 1 && by === p.reach[0]); });   // the best comes first
     const ways = [...radio.receivers, ...this.stations.filter((s) => s.use).map((s) => ({ name: s.name, kind: "station", active: s.connected }))], strangers = radio.stations.filter((s) => !s.key);
-    return `${radio.problem ? this.problem(radio.problem) : ""}${ways.map((r) => `<div class="card" data-k="receiver ${r.kind} ${esc(r.name)}"><h2>${esc(r.name)}</h2><p class="quiet ${r.active ? "" : "amber"}">${t(`kind_of.${r.kind}`)}${r.active ? "" : `. ${t(r.kind === "station" ? "station.lost" : "receiver.off")}`}</p>${this.probes.length ? list(hears(r)) : ""}</div>`).join("")}
+    return `${radio.problem ? this.problem(radio.problem) : `<p class="quiet aside">${t("reach.how")}</p>`}${ways.map((r) => `<div class="card" data-k="receiver ${r.kind} ${esc(r.name)}"><h2>${esc(r.name)}</h2><p class="quiet ${r.active ? "" : "amber"}">${t(`kind_of.${r.kind}`)}${r.active ? "" : `. ${t(r.kind === "station" ? "station.lost" : "receiver.off")}`}</p>${r.kind === "station" ? `<p class="quiet small">${t("station.extends")}</p>` : ""}${this.probes.length ? list(hears(r)) : ""}</div>`).join("")}
       ${strangers.length ? `<div class="card"><h2>${t("stations.near")}</h2>${list(strangers.map((s) => `<li class="plain" data-k="${esc(s.name)}"><span><b>${esc(s.name)}</b><span>${s.via ? t("heard_by", { via: esc(s.via) }) : t("heard", { ago: ago(s.age) })}</span></span>${s.signal == null ? "" : `<span class="sig">${strength(s.signal)}<small>${dbm(s.signal)}</small></span>`}</li>`))}<p class="quiet small">${t("station.why.use")}</p><button class="key" data-do="go" data-id="station">${t("station.title")}</button></div>` : ""}
       <div class="card tips"><h2>${t("better")}</h2><h3>${t("foil")}</h3><p>${t("foil.text")} ${away(FAQ, t("foil.link"))}</p><h3>${t("proxy.title")}</h3><p>${t("proxy")} ${away(PROXY, t("proxy.link"))}</p></div>`;
   }

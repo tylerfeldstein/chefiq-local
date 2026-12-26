@@ -199,6 +199,8 @@ class Room:
             there = not p["quiet"]
             p["docked"] = i == 0 if "docked" in self.query else None if not there else False
             p["reach"] = [] if not there or p["docked"] else [*([{"name": self.station["name"], "signal": -48 - 6 * i, "age": 2, "kind": "station"}] if linked else []), {"name": "Kitchen", "signal": -72 - 5 * i, "age": 3, "kind": "proxy"}, *([{"name": "Home Assistant", "signal": -91, "age": 6, "kind": "adapter"}] if i == 0 else [])]
+            if p["reach"]:
+                p.update(via=p["reach"][0]["name"], signal=p["reach"][0]["signal"])
             if p["docked"]:
                 p.update(battery=100, via=self.station["name"] if linked else None)
             if self.admin:

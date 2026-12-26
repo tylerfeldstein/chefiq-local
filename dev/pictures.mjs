@@ -51,6 +51,7 @@ const PICTURES = [
   ["station/list", `/cook/thermometers?at=30&oven=225&alert=125&probes=2&station=on`, TALL(844), "", `[...find("css:.desk").querySelectorAll("h2, h2 ~ *")]`],
   ["station/change", `/cook/thermometers?at=30&oven=225&alert=125&probes=2&station=on`, TALL(844), `await press("Oven");`, SHEET],
   ["station/lost", `/cook/thermometers?at=30&oven=225&alert=125&station=lost`, TALL(844), `await press("Oven");`, SHEET],
+  ["station/wanted", `/cook?at=30&oven=225&cook=0&station=lost`, TALL(1500), "await wait(500);", `[find("css:[data-k^=wanted]")]`],
   ["station/unpair", `/cook/thermometers?idle=1&station=on`, TALL(560), `await press("Oven"); await press("Unpair this base station");`, SHEET],
   ["phones/choose", `/cook/phones?idle=1`, TALL(570)],
   ["phones/did-it-ring", `/cook/phones?idle=1`, TALL(620), `await press("Test the alarm"); await wait(5000);`, `[find("css:.phone")]`],

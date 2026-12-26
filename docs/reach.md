@@ -8,7 +8,7 @@ how to see how well each thermometer is heard, and what helps.
 On the page **Cook**, open **Reach** at the very bottom. For each receiver it lists how strong it hears your thermometers at
 this moment:
 
-<img src="images/reach/list.webp" width="320" alt="Reach. The Bluetooth proxy Kitchen hears both probes with a good signal, -72 and -77 dBm. The Bluetooth adapter Home Assistant hears Probe 1 at the edge, -91 dBm, and Probe 2 not at all. A base station is nearby.">
+<img src="images/reach/list.webp" width="320" alt="Reach. Above the list it says that all Bluetooth devices listen at the same time and the strongest is the source. The Bluetooth proxy Kitchen hears both probes with a good signal, -72 and -77 dBm. The Bluetooth adapter Home Assistant hears Probe 1 at the edge, -91 dBm, and Probe 2 not at all. A base station is nearby.">
 
 Put the thermometer where it will be later, close the oven door, and look at the numbers for a minute. They're negative, and
 closer to zero is better:
@@ -25,13 +25,14 @@ long as it doesn't get worse.
 
 ## Carry it from room to room
 
-You don't choose a receiver. Every Bluetooth adapter, every proxy and every paired base station listens at the same time, and a
-reading counts whoever delivers it. If you carry a thermometer from the kitchen to the office, the receiver there goes on where
+You don't choose a receiver. Every Bluetooth adapter, every proxy and every paired base station listens at the same time, and
+the page marks the strongest one as the **Source** of a thermometer. The others aren't switched off meanwhile: a reading counts
+whoever delivers it. If you carry a thermometer from the kitchen to the office, the receiver there goes on where
 the others stop, and the curve has no hole as long as one of them hears it. A receiver that you add to Home Assistant later joins
 in by itself.
 
-The page names the one that heard it best in the last 30 seconds. So after a walk the name can lag behind a little, but the
-readings don't.
+The source is the one with the strongest signal in the last 30 seconds. So after a walk the mark can lag behind a little, but
+the readings don't.
 
 ## Keep the end free
 
@@ -62,10 +63,11 @@ Assistant](https://www.home-assistant.io/integrations/bluetooth/) lists adapters
 
 ## Use your base station
 
-If you have an iQ Sense, it already stands beside the oven. After it's [paired](base-station.md) it appears in the list like any
-receiver:
+If you have an iQ Sense, it already stands beside the oven and extends the range of your thermometers. After it's
+[paired](base-station.md) it appears in the list like any receiver. Keep it switched on and connected while you cook, because it
+only passes on what it hears as long as the connection is there:
 
-<img src="images/reach/station.webp" width="320" alt="Three receivers. The base station Oven hears both probes with a strong signal, -48 and -54 dBm, while the proxy in the kitchen gets -72 and -77.">
+<img src="images/reach/station.webp" width="320" alt="Three receivers. The base station Oven hears both probes with a strong signal, -48 and -54 dBm, and is marked as their source, while the proxy in the kitchen gets -72 and -77.">
 
 Its connection to Home Assistant needs a signal too. In the details of the base station, **Heard by Home Assistant** says how
 good it is.
