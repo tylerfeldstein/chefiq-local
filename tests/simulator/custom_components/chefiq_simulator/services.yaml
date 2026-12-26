@@ -1,0 +1,29 @@
+set:
+  fields:
+    name:
+      required: true
+      example: Probe 1
+      selector:
+        text:
+    heard:
+      selector:
+        boolean:
+    air:
+      selector:
+        number:
+          min: -40
+          max: 1000
+    tips:
+      example: "[72, 73, 74, 75]"
+      selector:
+        object:
+    battery:
+      selector:
+        number:
+          min: 0
+          max: 100
+    signal:
+      selector:
+        number:
+          min: -110
+          max: -20

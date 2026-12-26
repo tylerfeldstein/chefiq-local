@@ -1,0 +1,29 @@
+{
+  "domain": "chefiq_local",
+  "name": "Chef iQ (local)",
+  "after_dependencies": ["mobile_app"],
+  "bluetooth": [
+    {
+      "connectable": false,
+      "manufacturer_id": 1485
+    }
+  ],
+  "categories": ["appliances_cleaning.cooking"],
+  "codeowners": ["@tylerfeldstein"],
+  "config_flow": true,
+  "connectivity": ["bluetooth"],
+  "dependencies": [
+    "bluetooth_adapters",
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/tylerfeldstein/chefiq-local",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/tylerfeldstein/chefiq-local/issues",
+  "loggers": ["chefiq_ble"],
+  "requirements": ["chefiq-ble>=1.1.1,<2", "numpy"],
+  "version": "1.0.0"
+}

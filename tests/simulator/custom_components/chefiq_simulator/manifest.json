@@ -1,0 +1,10 @@
+{
+  "domain": "chefiq_simulator",
+  "name": "Chef iQ simulator (for tests only)",
+  "codeowners": ["@tylerfeldstein"],
+  "dependencies": ["bluetooth"],
+  "documentation": "https://github.com/tylerfeldstein/chefiq-local",
+  "iot_class": "calculated",
+  "requirements": ["numpy"],
+  "version": "1.0.0"
+}

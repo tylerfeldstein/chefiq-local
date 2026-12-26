@@ -1,0 +1,70 @@
+start:
+  fields:
+    probe: &probe
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          max: 9
+          mode: box
+    food:
+      required: true
+      example: turkey
+      selector:
+        select:
+          translation_key: food
+          options:
+            - beef-roast
+            - steak
+            - brisket
+            - ground
+            - turkey
+            - chicken
+            - pork-loin
+            - pulled-pork
+            - ham
+            - lamb
+            - salmon
+            - fish
+            - bread
+            - other
+    target: &target
+      example: 165
+      selector:
+        number:
+          min: 16
+          max: 212
+          step: 0.1
+          mode: box
+    phones:
+      default: true
+      selector:
+        boolean:
+set_target:
+  fields:
+    probe: *probe
+    target: *target
+out:
+  fields:
+    probe: *probe
+finish:
+  fields:
+    probe: *probe
+note:
+  fields:
+    probe: *probe
+    kind:
+      default: other
+      selector:
+        select:
+          translation_key: note
+          options:
+            - turned
+            - basted
+            - wrapped
+            - other
+    text:
+      example: Added potatoes
+      selector:
+        text:

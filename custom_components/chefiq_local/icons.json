@@ -1,0 +1,110 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "heard": {
+        "default": "mdi:access-point-off",
+        "state": {
+          "on": "mdi:access-point"
+        }
+      }
+    },
+    "event": {
+      "cook": {
+        "default": "mdi:bell-ring",
+        "state_attributes": {
+          "event_type": {
+            "default": "mdi:bell-ring",
+            "state": {
+              "soon": "mdi:timer-sand",
+              "reached": "mdi:check-circle",
+              "out": "mdi:tray-arrow-up",
+              "lost": "mdi:access-point-off",
+              "rested": "mdi:silverware-fork-knife"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "target": {
+        "default": "mdi:target"
+      }
+    },
+    "sensor": {
+      "middle": {
+        "default": "mdi:thermometer-probe"
+      },
+      "air": {
+        "default": "mdi:toaster-oven"
+      },
+      "sensor_1": {
+        "default": "mdi:numeric-1-circle-outline"
+      },
+      "sensor_2": {
+        "default": "mdi:numeric-2-circle-outline"
+      },
+      "sensor_3": {
+        "default": "mdi:numeric-3-circle-outline"
+      },
+      "sensor_4": {
+        "default": "mdi:numeric-4-circle-outline"
+      },
+      "electronics": {
+        "default": "mdi:chip"
+      },
+      "last_heard": {
+        "default": "mdi:clock-outline"
+      },
+      "food": {
+        "default": "mdi:food-drumstick",
+        "state": {
+          "nothing": "mdi:food-drumstick-off",
+          "beef-roast": "mdi:cow",
+          "steak": "mdi:food-steak",
+          "brisket": "mdi:cow",
+          "ground": "mdi:hamburger",
+          "pork-loin": "mdi:pig",
+          "pulled-pork": "mdi:pig",
+          "ham": "mdi:pig-variant",
+          "lamb": "mdi:sheep",
+          "salmon": "mdi:fish",
+          "fish": "mdi:fish",
+          "bread": "mdi:bread-slice",
+          "other": "mdi:pot-steam"
+        }
+      },
+      "stage": {
+        "default": "mdi:pot-steam",
+        "state": {
+          "idle": "mdi:sleep",
+          "soon": "mdi:timer-sand",
+          "reached": "mdi:check-circle",
+          "out": "mdi:tray-arrow-up"
+        }
+      },
+      "ready_at": {
+        "default": "mdi:clock-check-outline"
+      },
+      "highest": {
+        "default": "mdi:thermometer-chevron-up"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "service": "mdi:play"
+    },
+    "set_target": {
+      "service": "mdi:target"
+    },
+    "out": {
+      "service": "mdi:tray-arrow-up"
+    },
+    "finish": {
+      "service": "mdi:stop"
+    },
+    "note": {
+      "service": "mdi:pencil"
+    }
+  }
+}

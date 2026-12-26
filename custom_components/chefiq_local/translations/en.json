@@ -1,0 +1,368 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Set up Cook",
+        "description": "This follows what you cook with wireless Chef iQ thermometers. The next step looks for them. You can also go on without one and add it later."
+      },
+      "number": {
+        "title": "Add {name}",
+        "description": "{name} is heard. It is not connected to: it says its temperatures aloud, and Home Assistant listens. It is only added to the list. If a number is asked for, give the one that is printed on the thermometer.",
+        "data": {
+          "number": "Number"
+        },
+        "data_description": {
+          "number": "A number from 1 to 9 that no other thermometer has."
+        }
+      }
+    },
+    "error": {
+      "number_taken": "Another thermometer has this number already.",
+      "known": "This thermometer was added already.",
+      "number_missing": "The thermometer did not say its number yet. Give it one.",
+      "no_address": "This is not the address of a thermometer.",
+      "no_probe": "This thermometer is no longer there."
+    },
+    "abort": {
+      "already_there": "Cook is set up already. To add a thermometer, open it and choose Add thermometer, or use its page.",
+      "known": "This thermometer was added already.",
+      "not_a_thermometer": "This is not a thermometer that can be read.",
+      "added": "{name} was added to Cook."
+    }
+  },
+  "config_subentries": {
+    "probe": {
+      "entry_type": "Thermometer",
+      "initiate_flow": {
+        "user": "Add thermometer",
+        "reconfigure": "Change thermometer"
+      },
+      "progress": {
+        "seek": "Take the thermometer out of its dock and keep it near a Bluetooth receiver. This takes up to a minute."
+      },
+      "step": {
+        "pick": {
+          "title": "Which one?",
+          "description": "These thermometers are heard. If you are not sure, warm the tip of one in your hand and look which one is warmest.",
+          "data": {
+            "thermometer": "Thermometer"
+          }
+        },
+        "nothing": {
+          "title": "No thermometer was heard",
+          "description": "Take it out of its dock, check that it is charged, and bring it closer to Home Assistant or to a Bluetooth proxy. Thermometers that were added already are not shown. Submit to look again."
+        },
+        "number": {
+          "title": "Add {name}",
+          "description": "{name} is heard. It is not connected to: it says its temperatures aloud, and Home Assistant listens. It is only added to the list. If a number is asked for, give the one that is printed on the thermometer.",
+          "data": {
+            "number": "Number"
+          },
+          "data_description": {
+            "number": "A number from 1 to 9 that no other thermometer has."
+          }
+        },
+        "reconfigure": {
+          "title": "Change thermometer",
+          "data": {
+            "number": "Number",
+            "name": "Name",
+            "color": "Color"
+          },
+          "data_description": {
+            "number": "A number from 1 to 9 that no other thermometer has.",
+            "name": "Leave it empty to use the number as the name.",
+            "color": "How it is drawn on the page and on the phones."
+          }
+        }
+      },
+      "error": {
+        "number_taken": "Another thermometer has this number already.",
+        "known": "This thermometer was added already.",
+        "number_missing": "The thermometer did not say its number yet. Give it one.",
+        "no_address": "This is not the address of a thermometer.",
+        "no_probe": "This thermometer is no longer there."
+      },
+      "abort": {
+        "no_receiver": "Home Assistant has no Bluetooth receiver. Add a Bluetooth adapter or a Bluetooth proxy first."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "The page",
+        "data": {
+          "title": "Title",
+          "sidebar": "Show it in the sidebar"
+        },
+        "data_description": {
+          "title": "The name in the sidebar and at the top of the page.",
+          "sidebar": "Without this the page can still be opened from the device Cook and from a notification."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "heard": {
+        "name": "Heard"
+      }
+    },
+    "event": {
+      "cook": {
+        "name": "Cook",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "soon": "Almost ready",
+              "reached": "Target reached",
+              "out": "Came out",
+              "lost": "No longer heard",
+              "rested": "Rest is done"
+            }
+          },
+          "food": {
+            "name": "Food"
+          },
+          "probe": {
+            "name": "Thermometer"
+          },
+          "temperature": {
+            "name": "Temperature"
+          }
+        }
+      }
+    },
+    "number": {
+      "target": {
+        "name": "Target"
+      }
+    },
+    "sensor": {
+      "middle": {
+        "name": "Middle"
+      },
+      "air": {
+        "name": "Air"
+      },
+      "sensor_1": {
+        "name": "Sensor 1 (tip)"
+      },
+      "sensor_2": {
+        "name": "Sensor 2"
+      },
+      "sensor_3": {
+        "name": "Sensor 3"
+      },
+      "sensor_4": {
+        "name": "Sensor 4"
+      },
+      "electronics": {
+        "name": "Electronics"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "signal": {
+        "name": "Signal"
+      },
+      "last_heard": {
+        "name": "Last heard"
+      },
+      "food": {
+        "name": "Food",
+        "state": {
+          "nothing": "Nothing",
+          "beef-roast": "Beef roast",
+          "steak": "Steak",
+          "brisket": "Brisket",
+          "ground": "Ground meat",
+          "turkey": "Turkey",
+          "chicken": "Chicken",
+          "pork-loin": "Pork loin",
+          "pulled-pork": "Pork shoulder",
+          "ham": "Ham",
+          "lamb": "Lamb",
+          "salmon": "Salmon",
+          "fish": "White fish",
+          "bread": "Bread",
+          "other": "Something else"
+        }
+      },
+      "stage": {
+        "name": "Stage",
+        "state": {
+          "idle": "Nothing on it",
+          "cooking": "Cooking",
+          "soon": "Almost ready",
+          "reached": "Target reached",
+          "out": "Resting"
+        }
+      },
+      "ready_at": {
+        "name": "Ready at"
+      },
+      "highest": {
+        "name": "Highest while resting"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Cook is not running. Look at it in Settings, under Devices & services."
+    },
+    "no_probe": {
+      "message": "There is no thermometer with this number."
+    },
+    "busy": {
+      "message": "Something is on this thermometer already."
+    },
+    "over": {
+      "message": "Nothing is cooking on this thermometer."
+    },
+    "no_target": {
+      "message": "The target has to be between 60 and 212 °F, or 16 and 100 °C."
+    },
+    "no_food": {
+      "message": "There is no such food."
+    }
+  },
+  "issues": {
+    "no_receiver": {
+      "title": "Cook cannot hear your thermometers",
+      "description": "Home Assistant has no Bluetooth receiver that is working, so no thermometer can be heard. Plug in a Bluetooth adapter, or set up a Bluetooth proxy, for example with ESPHome or a Shelly device, and check the integration Bluetooth in Settings. This message goes away by itself."
+    },
+    "unknown_packets": {
+      "title": "{name} says something that Cook does not understand",
+      "description": "The thermometer {name} is heard, but for some minutes it has said nothing that can be read. Perhaps it got a new firmware. Please open an issue and add the diagnostics of the integration: they contain the packets, without the address of the thermometer."
+    },
+    "store_broken": {
+      "title": "The stored cooks could not be read",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "The stored cooks could not be read",
+            "description": "The file with your cooks was damaged or came from a newer version, so Cook started without them. It was not deleted, it is now here: {file}. Submit when you have read this."
+          }
+        }
+      }
+    },
+    "phone_gone": {
+      "title": "{phone} no longer gets alerts from Cook",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Remove {phone}",
+            "description": "{phone} is chosen for alerts, but its app is no longer signed in to Home Assistant, or notifications are switched off in it. If it should get alerts again, open the app on it and close this window. If not, submit to take it from the list."
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "food": {
+      "options": {
+        "beef-roast": "Beef roast",
+        "steak": "Steak",
+        "brisket": "Brisket",
+        "ground": "Ground meat",
+        "turkey": "Turkey",
+        "chicken": "Chicken",
+        "pork-loin": "Pork loin",
+        "pulled-pork": "Pork shoulder",
+        "ham": "Ham",
+        "lamb": "Lamb",
+        "salmon": "Salmon",
+        "fish": "White fish",
+        "bread": "Bread",
+        "other": "Something else"
+      }
+    },
+    "note": {
+      "options": {
+        "turned": "Turned",
+        "basted": "Basted",
+        "wrapped": "Wrapped",
+        "other": "Something else"
+      }
+    }
+  },
+  "services": {
+    "start": {
+      "name": "Start a cook",
+      "description": "Says what is on a thermometer and follows it from now on.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "The number that is printed on the thermometer."
+        },
+        "food": {
+          "name": "Food",
+          "description": "What is on it."
+        },
+        "target": {
+          "name": "Target",
+          "description": "The temperature in the middle of the food at which the phones are told, in the unit of your Home Assistant. Without it there is no alert."
+        },
+        "phones": {
+          "name": "Tell the phones",
+          "description": "Whether the phones that were chosen on the page show this cook and sound the alarm."
+        }
+      }
+    },
+    "set_target": {
+      "name": "Set the target",
+      "description": "Changes the temperature at which the phones are told, or takes it away.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "The number that is printed on the thermometer."
+        },
+        "target": {
+          "name": "Target",
+          "description": "The temperature in the middle of the food at which the phones are told, in the unit of your Home Assistant. Without it there is no alert."
+        }
+      }
+    },
+    "out": {
+      "name": "It is out",
+      "description": "Says that the food came out of the heat. It is still followed while it rests.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "The number that is printed on the thermometer."
+        }
+      }
+    },
+    "finish": {
+      "name": "Finish a cook",
+      "description": "Ends the cook and keeps it with the past ones.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "The number that is printed on the thermometer."
+        }
+      }
+    },
+    "note": {
+      "name": "Add a note",
+      "description": "Puts a mark on the chart of the cook.",
+      "fields": {
+        "probe": {
+          "name": "Thermometer",
+          "description": "The number that is printed on the thermometer."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "What was done."
+        },
+        "text": {
+          "name": "Text",
+          "description": "A few words, if you like."
+        }
+      }
+    }
+  }
+}
