@@ -11,13 +11,14 @@ Bluetooth. Never put it into a house that cooks. In configuration.yaml:
 
 With radius (cm) and oven (°F) food cooks on it that was put in `into` seconds ago and came
 out after `out` seconds; without them it lies on the table. With heard: false it is in its dock, with far: true only the base station hears it. The base station
-(station: true) can be paired: it lets somebody in for a minute after the action station with press: true. Its actions change all of that while Home Assistant runs:
+(station: true, or paired: it remembers a bond from before a restart) can be paired: it lets somebody in for a minute after the action station with press: true. Its actions change all of that while Home Assistant runs:
 
     set        one thermometer: into its dock (heard: false), a warm tip, other food; with an address it may be a new one, or one with a new name
     receivers  which receivers there are, none with an empty list
     say        one packet as it is written, for what a thermometer should not say
     clock      sets the clock of the integration, and of nothing else, some seconds ahead or back
-    station    what somebody does with the base station: presses its button twice, switches it off or on, resets it
+    station    what somebody does with the base station: presses its button twice, switches it off or on, resets it. It switches itself off
+               20 minutes after somebody connected, or after so many seconds as sleeps says
     pass       lets hours go by in seconds: the thermometers speak and the integration works as it would have
 """
 
@@ -44,7 +45,7 @@ OF_ONE = {"address": vol.All(str, vol.Upper), "protocol": vol.In([3, 4, 5]), "ba
           "into": vol.Coerce(float), "out": vol.Any(None, vol.Coerce(float)), "heard": cv.boolean, "far": cv.boolean}
 USUAL = {"protocol": 5, "battery": 90, "signal": -65, "radius": None, "oven": 325, "into": 0, "out": None, "heard": True, "far": False}
 THERMOMETER = vol.Schema({vol.Required("name"): str, **{vol.Required(word) if word == "address" else vol.Optional(word, default=USUAL[word]): kind for word, kind in OF_ONE.items()}})
-CONFIG_SCHEMA = vol.Schema({DOMAIN: vol.Schema({vol.Optional("receivers", default=["Kitchen"]): [str], vol.Optional("station", default=False): bool, vol.Optional("thermometers", default=[]): [THERMOMETER]})},
+CONFIG_SCHEMA = vol.Schema({DOMAIN: vol.Schema({vol.Optional("receivers", default=["Kitchen"]): [str], vol.Optional("station", default=False): vol.Any(bool, "paired"), vol.Optional("thermometers", default=[]): [THERMOMETER]})},
                            extra=vol.ALLOW_EXTRA)
 SET = vol.Schema({vol.Required("name"): str, **{vol.Optional(word): kind for word, kind in OF_ONE.items()}, vol.Optional("air"): vol.Coerce(float), vol.Optional("tips"): [vol.Any(None, vol.Coerce(float))]})
 SAY = vol.Schema({vol.Required("address"): str, vol.Required("message"): bytes.fromhex, vol.Optional("name", default="CQ60"): str, vol.Optional("signal", default=-65): vol.Coerce(int)})
@@ -148,6 +149,8 @@ async def async_setup(hass, config):
             receivers[receiver] = receive(hass, receiver := Receiver(name, number))
             receiver.stations = stations
     there(settings["receivers"])
+    if settings["station"] == "paired":
+        station.bonds.update(receiver.source for receiver in receivers)
     thermometers = [Thermometer(one) for one in settings["thermometers"]]
     for one in thermometers:
         await hass.async_add_executor_job(one.cook)
@@ -185,6 +188,7 @@ async def async_setup(hass, config):
             station.bonds.clear()
         if "on" in call.data:
             station.switch(call.data["on"])
+        station.sleeps = call.data.get("sleeps", station.sleeps)
 
     async def go_by(call):
         """The answer: how long a look of the integration at everything took, in milliseconds."""
@@ -204,7 +208,7 @@ async def async_setup(hass, config):
     for name, does, schema, answers in (
             ("set", change, SET, SupportsResponse.NONE), ("say", say, SAY, SupportsResponse.NONE),
             ("receivers", callback(lambda call: there(call.data["names"])), vol.Schema({"names": [str]}), SupportsResponse.NONE),
-            ("station", handle, vol.Schema({vol.Optional("press"): cv.boolean, vol.Optional("on"): cv.boolean, vol.Optional("reset"): cv.boolean}), SupportsResponse.NONE),
+            ("station", handle, vol.Schema({vol.Optional("press"): cv.boolean, vol.Optional("on"): cv.boolean, vol.Optional("reset"): cv.boolean, vol.Optional("sleeps"): vol.Coerce(float)}), SupportsResponse.NONE),
             ("clock", callback(lambda call: CLOCK.set(call.data["later"])), vol.Schema({"later": vol.Coerce(float)}), SupportsResponse.NONE),
             ("pass", go_by, vol.Schema({"seconds": vol.Coerce(int)}), SupportsResponse.OPTIONAL)):
         hass.services.async_register(DOMAIN, name, does, schema=schema, supports_response=answers)

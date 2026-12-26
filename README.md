@@ -1,0 +1,180 @@
+# Chef iQ (local) for Home Assistant
+
+<a href="https://buymeacoffee.com/tylerfeldstein" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/Buy%20me%20a-coffee-ffdd00?logo=buymeacoffee&amp;logoColor=black" alt="Buy me a coffee"></a>
+<a href="https://tylerfeldstein.us/?tip=1" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/Donate-Bitcoin-f7931a?logo=bitcoin&amp;logoColor=white" alt="Donate with Bitcoin"></a>
+[![Hire me](https://img.shields.io/badge/hire-me-0a7ea4)](https://tylerfeldstein.us)
+
+Follow what you cook with wireless Chef iQ thermometers in Home Assistant, without an account and without the maker's cloud. The
+thermometers say their temperatures aloud over Bluetooth, your Home Assistant listens, and a page made for the kitchen shows how
+far the food is, when it will be ready, and how much warmer it still gets on the board.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/cook-still.webp">
+    <img src="docs/images/cook-moving.webp" width="820" alt="The page Cook on a tablet, sped up. A beef roast warms from 41 to 125 degrees while its picture turns from red to pink and four curves rise beside it. The top of the page turns red and says Take it out. Then the roast rests, and its middle rises by another 20 degrees.">
+  </picture>
+</p>
+
+The food in the picture is simulated. The page is the real one.
+
+> [!IMPORTANT]
+> This is new. The way it reads the thermometers was checked on two real ones (CQ60) and on one base station, but the
+> integration itself has so far only run against simulated devices. [What has been tested](#does-it-work-with-my-thermometer) is
+> listed below, so please don't trust a holiday roast to it alone the first time.
+
+## What you get
+
+### A page you can read from across the kitchen
+
+One number is large: the middle of the food, which is the coldest of the four sensors in the needle and not always the one at
+the tip. Below it stand the time that is left, the temperature you want, and a cut through your food with each sensor where it
+sits. The picture takes its color from the temperatures, so you see how far the pink has gone. **Large numbers** fills the whole
+screen for a tablet on the wall. [Cooking](docs/cooking.md) goes through a whole roast.
+
+<p align="center">
+  <img src="docs/images/cook/heating.webp" width="260" alt="The page on a phone. The roast is at 105 degrees, 25 minutes before its target of 125, and is expected to rise to between 139 and 152 degrees after resting.">
+  <img src="docs/images/cook/reached.webp" width="260" alt="The same roast at 126 degrees. The top of the page is red and says Take it out, with a large white button, It is out.">
+  <img src="docs/images/cook/resting.webp" width="260" alt="The roast after 30 minutes of rest. It is at 143 degrees, 18 more than when it came out, and still rising.">
+</p>
+
+### A time that is worked out, with how sure it is
+
+Heat takes its time to reach the middle, so a line drawn through the last few readings is badly wrong for most of a cook. This
+works out how heat travels through your piece of food, from all four sensors and the air around it, and says a range that gets
+narrower as the end comes closer. It does the same for the rest, because a roast that comes out at 125 °F may well end up at
+140. [How it works](docs/how-it-works.md) has the formulas and how far off it was.
+
+### Phones that ring, even when they are silent
+
+You choose which phones are told. At the target, an iPhone rings through silence and Focus, and an Android phone uses the volume
+of its alarm clock. While food cooks, the lock screen shows its temperature and the time that is left. The page can test all of
+this before you need it, which [Phones and alarms](docs/phones.md) explains.
+
+### A card for your dashboard
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/card/dark.webp">
+    <img src="docs/images/card/light.webp" width="430" alt="The card with two thermometers. The beef roast is at 105 degrees with 25 minutes left, and the row of the chicken is red, because it has reached 179 degrees and has to come out.">
+  </picture>
+</p>
+
+It takes the colors of your theme and opens the page when you tap it. [The card](docs/card.md) shows how to add one.
+
+### Everything for your automations
+
+Every thermometer is a device with its temperatures, its battery, the food on it, the time it will be ready, and an event for
+each moment that matters. You could turn the kitchen light red when the steak is done, and there is a blueprint for that.
+[Automations](docs/automations.md) has examples to copy.
+
+### Your base station, if you have one
+
+A closed oven holds back most of what a thermometer says. The iQ Sense stands beside the oven and hears it better, and Home
+Assistant can [pair with it](docs/base-station.md) and listen through it. It also knows when a thermometer lies in its dock.
+Everything works without one too.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/pair-still.webp">
+    <img src="docs/images/pair-moving.webp" width="320" alt="Pairing a base station. The page asks for two presses of its power button and counts down from two minutes, then says Pairing, and then that iQ Sense 100 is paired.">
+  </picture>
+</p>
+
+## Set it up
+
+You need Home Assistant 2026.12 or later, and something in it that hears Bluetooth: an adapter in the computer it runs on, or a
+[Bluetooth proxy](docs/reach.md) in the kitchen.
+
+1. Open this repository in the Marketplace of Home Assistant, select **Install**, and restart Home Assistant.
+
+   [![Open Chef iQ (local) in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tylerfeldstein&repository=chefiq-local&category=integration)
+
+2. Take a thermometer out of its dock. Home Assistant finds it and offers it under **Settings > Devices & services**.
+3. Open **Cook** in the sidebar and put the probe in the food.
+
+**[Install Chef iQ (local)](docs/install.md)** shows every step, also without the Marketplace.
+
+## Does it work with my thermometer?
+
+| Device | What it says | Tested |
+|---|---|---|
+| Chef iQ CQ60, protocol 5 | Middle, air, four sensors, battery | The packets of two real ones were read during a real roast, by another program made from the same facts. This integration has only seen simulated ones. |
+| Older ones, protocol 4 | Three sensors, air, battery | Only with packets built after the description in [chefiq-ble](https://github.com/Invader444/chefiq-ble) |
+| Older ones, protocols 2 and 3 | One sensor, air, battery | The same |
+| Base station iQ Sense, firmware 4.2.3 | What its thermometers say, their battery, and whether they are docked | One real one was paired with a computer by the same steps. This integration has only paired with simulated ones. |
+
+Bluetooth proxies and the alarms and cards on Android haven't been tried on a device. If yours works, or doesn't, [tell me about
+it](https://github.com/tylerfeldstein/chefiq-local/issues/new/choose): a diagnostics file is enough to add a thermometer that
+isn't understood yet.
+
+## Guides
+
+| Guide | What it's for |
+|---|---|
+| [Install Chef iQ (local)](docs/install.md) | With the Marketplace or by hand, the first run, updates |
+| [Thermometers](docs/thermometers.md) | Adding them, telling them apart, names, numbers and colors |
+| [The base station](docs/base-station.md) | Pairing an iQ Sense, and what the maker's app can still do |
+| [Cooking](docs/cooking.md) | From the raw roast to the rest, and what you cooked before |
+| [Phones and alarms](docs/phones.md) | An alarm that rings through silence, and the card on the lock screen |
+| [The card](docs/card.md) | Putting it on a dashboard |
+| [Automations](docs/automations.md) | Entities, events, actions, a blueprint |
+| [Reach](docs/reach.md) | When a thermometer isn't heard well |
+| [Troubleshooting](docs/troubleshooting.md) | When something doesn't work |
+
+[All guides](docs/README.md) has the rest, including the list of every entity and limit.
+
+## How it works
+
+A Chef iQ thermometer sends its temperatures about once a second to anybody who listens, and it accepts no connection. So Home
+Assistant doesn't pair with it and takes nothing away from the maker's app, which can be used side by side. The integration
+keeps a reading every 15 seconds, works out the forecast on your own computer, and stores your cooks in Home Assistant. It has
+no server and no account, and the only messages that leave your house are the ones to your phones, which take the usual way of
+the Home Assistant app.
+
+[How it works](docs/how-it-works.md) explains it from the first packet to the end of the rest.
+
+## Repository
+
+| Path | What |
+|---|---|
+| `custom_components/chefiq_local/` | The integration |
+| `custom_components/chefiq_local/kitchen.py` | What a cook is: when it begins, is almost ready, reaches its target, rests and ends |
+| `custom_components/chefiq_local/forecast.py` | When the food will be done, and how far it rises afterwards |
+| `custom_components/chefiq_local/frontend/` | The page, the card, the photographs and the languages |
+| `docs/` | The guides above; `docs/developers/` has the protocol, the messages of the page, and how to work on the code |
+| `examples/` | Automations, a dashboard, and the blueprint |
+| `render/` | The studio in Blender that the photographs of the food come from |
+| `tests/` | `unit/` (`tests/unit/run.sh`), `inside/` (in Home Assistant's own container), `end-to-end/` (a whole Home Assistant and a browser), and the `simulator/` they share |
+| `dev/` | `preview.py` shows the page with simulated food, `house/` starts a Home Assistant to try things in, `pictures.mjs`, `screenshots.mjs` and `moving.mjs` take the pictures of the guides |
+
+## Donate
+
+It's free, and it stays that way. My bank account is open source too: anyone can look, and there's not much to see. If this saved your roast, buy me a coffee, or toss a few sats my way. It keeps me fed, and it keeps me tinkering until someone hires me.
+
+Better yet, hire me. My thermometer has been in better places than I have: it gets the inside view of every roast, and I get the end piece. I taught it to talk to Home Assistant for fun, so imagine what I'd do for a salary: [tylerfeldstein.us](https://tylerfeldstein.us).
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="https://buymeacoffee.com/tylerfeldstein" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a><br>
+      <b>By card</b><br>
+      <sub>No account needed</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="https://tylerfeldstein.us/?tip=1" target="_blank" rel="noopener"><img src=".github/donate-bitcoin.svg" alt="Donate Bitcoin" height="50"></a><br>
+      <b>With Bitcoin</b><br>
+      <sub>Anonymous. Any wallet or exchange, Coinbase included</sub>
+    </td>
+  </tr>
+</table>
+
+## Credits and license
+
+The packets of the thermometers are read by [chefiq-ble](https://github.com/Invader444/chefiq-ble) (MIT), which builds on
+[ble_monitor](https://github.com/custom-components/ble_monitor). The typeface of the page is
+[Commissioner](https://github.com/kosbarts/Commissioner), under the SIL Open Font License. [Home
+Assistant](https://www.home-assistant.io) does the listening. The photographs of the food are rendered in
+[Blender](https://www.blender.org) with the scripts in `render/`. Released under the MIT License ([LICENSE](LICENSE)).
+
+This project isn't affiliated with or endorsed by Chef iQ. Chef iQ and iQ Sense are trademarks of their owner. Use it with your
+own devices, at your own risk, and check the temperature of poultry and ground meat the way you always have.

@@ -225,6 +225,77 @@ class Stations(House):
         self.report()
         self.assertEqual(self.complaints(), [])
 
+    async def cooks(self, seconds):
+        """The probe is out, and the station says so all the time. The answer: what the entity of the connection said in the meantime."""
+        said, entity_id = [], self.state("connected", BASE, "binary_sensor").entity_id
+        end = self.hass.bus.async_listen("state_changed", lambda e: e.data["entity_id"] == entity_id and said.append(e.data["new_state"].state))
+        until = asyncio.get_running_loop().time() + seconds
+        while asyncio.get_running_loop().time() < until:
+            if self.base.link and self.base.link.told:
+                self.report()
+                self.stove.tick()
+            await asyncio.sleep(0.03)
+        end()
+        return said
+
+    async def test_it_stays_on_while_somebody_cooks(self):
+        """It switches itself off some time after a connection, so there is a new one before that, and nobody sees it."""
+        await self.taken(ONE)
+        with mock.patch.multiple(station, RENEW=0.4, IN_USE=0.3, LOOK=0.05):
+            await self.paired()
+            self.base.switch(True)
+            self.base.sleeps, self.base.tries = 1, 0
+            self.base.link.lost()   # so that the numbers above count from here
+            await self.until(lambda: self.base.tries and self.now()["connected"] and self.base.link.told)
+            changes = []
+            patch = mock.patch.object(self.stove.stations[BASE], "_changed", lambda: changes.append(self.base.on))
+            patch.start()
+            with self.assertNoLogs("custom_components.chefiq_local", logging.INFO):
+                self.assertEqual(await self.cooks(3), [])
+            patch.stop()
+            self.assertEqual((self.base.on, self.now()["connected"], changes), (True, True, []))
+            self.assertGreaterEqual(self.base.tries, 5)
+            # In its dock: now it may go, and it is not kept from it
+            tries = self.base.tries
+            self.report(docked=True)
+            await self.until(lambda: not self.base.on)
+            self.assertLessEqual(self.base.tries, tries + 1)
+            await self.until(lambda: not self.now()["connected"])
+            self.stove.changed()
+            self.assertEqual(self.state("connected", BASE, "binary_sensor").state, "off")
+            # Somebody presses its power button. The probe comes out late, when the connection is older than that already
+            self.base.switch(True)
+            await self.until(lambda: self.now()["connected"] and self.base.link.told)
+            await asyncio.sleep(0.6)
+            self.assertEqual(await self.cooks(1.5), [])
+            self.assertTrue(self.base.on)
+        self.assertEqual(self.complaints(), [])
+
+    async def test_a_new_connection_that_fails_is_a_loss(self):
+        await self.taken(ONE)
+        with mock.patch.multiple(station, RENEW=0.3, IN_USE=5, LOOK=0.05), self.assertLogs("custom_components.chefiq_local.station", logging.INFO) as log:
+            await self.paired()
+            self.report()
+            self.base.fails = 99
+            await self.until(lambda: not self.now()["connected"])
+            self.stove.changed()
+            self.assertEqual(self.state("connected", BASE, "binary_sensor").state, "off")
+            self.base.fails = 0
+            await self.until(lambda: self.now()["connected"])
+        self.assertEqual([line.split(" iQ Sense 100 ")[1] for line in log.output], ["is not connected. Home Assistant connects again when it is heard", "is connected again"])
+
+    async def test_one_that_does_not_come_back(self):
+        """Home Assistant forgets who did not broadcast for a while. It has to hear it again first."""
+        await self.taken(ONE)
+        with mock.patch.multiple(station, RENEW=0.3, IN_USE=5, LOOK=0.05, AGAIN=0.2):
+            await self.paired()
+            self.report()
+            with mock.patch.object(station.bluetooth, "async_ble_device_from_address", lambda *a, **k: None):
+                await self.until(lambda: not self.now()["connected"])
+            await self.until(lambda: self.now()["connected"])
+            self.assertIsNotNone(self.base.link)
+        self.assertEqual(self.complaints(), [])
+
     async def test_name_use_and_unpair(self):
         await self.taken(ONE)
         page = self.browser()

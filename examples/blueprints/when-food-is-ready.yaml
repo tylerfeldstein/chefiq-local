@@ -1,0 +1,55 @@
+blueprint:
+  name: "Chef iQ (local): do something while food cooks"
+  description: >-
+    Runs your actions when food is almost ready, reaches its target, comes out, is done resting, or when a thermometer is no longer heard.
+    In the actions you can use {{ food }} ("Beef roast"), {{ temperature }} (125.2), {{ probe }} (1) and {{ happened }} (soon, reached, out, lost or rested).
+  domain: automation
+  source_url: https://github.com/tylerfeldstein/chefiq-local/blob/main/examples/blueprints/when-food-is-ready.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    cooks:
+      name: Thermometers
+      description: The entity "Cook" of each thermometer.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: chefiq_local
+              domain: event
+    moments:
+      name: When
+      default: [reached]
+      selector:
+        select:
+          multiple: true
+          options:
+            - {value: soon, label: Almost ready}
+            - {value: reached, label: Target reached}
+            - {value: out, label: Came out}
+            - {value: rested, label: Rest is done}
+            - {value: lost, label: No longer heard}
+    actions:
+      name: Then do this
+      selector:
+        action:
+
+mode: parallel
+max: 9
+triggers:
+  - trigger: state
+    entity_id: !input cooks
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.state not in ['unavailable', 'unknown'] and trigger.to_state.attributes.event_type in moments }}"
+actions:
+  - variables:
+      happened: "{{ trigger.to_state.attributes.event_type }}"
+      food: "{{ trigger.to_state.attributes.food | default('', true) | replace('-', ' ') | capitalize }}"
+      probe: "{{ trigger.to_state.attributes.probe }}"
+      temperature: "{{ trigger.to_state.attributes.temperature }}"
+  - choose: []
+    default: !input actions
+variables:
+  moments: !input moments

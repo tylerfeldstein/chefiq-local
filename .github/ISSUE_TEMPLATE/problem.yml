@@ -1,0 +1,40 @@
+name: Something doesn't work
+description: Adding, reception, pairing, a cook, alarms, entities or the card
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Troubleshooting](https://github.com/tylerfeldstein/chefiq-local/blob/main/docs/troubleshooting.md) is sorted by what you see, so have a look there first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what did you expect, and what happened?
+      description: A picture of the page helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: receiver
+    attributes:
+      label: What hears your thermometers?
+      options: [A Bluetooth adapter in the computer with Home Assistant, An ESPHome Bluetooth proxy, A Shelly device, A base station (iQ Sense) that is paired, Several of these, I don't know]
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: "In Home Assistant: Settings > Devices & services > Chef iQ (local) > the menu with three dots > Download diagnostics. Drag the file here. It has no Bluetooth addresses, no names, no phones and no notes in it."
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "Settings > System > Logs, the lines with chefiq_local in them. Look through them before you paste them: a log can have names of your devices in it."
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Home Assistant and Chef iQ (local)
+      placeholder: 2026.12.3, 1.0.0

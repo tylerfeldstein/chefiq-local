@@ -1,0 +1,40 @@
+name: My thermometer or base station isn't understood
+description: Another model, a new firmware, or wrong temperatures
+title: "Device: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tested on a real device are the CQ60 with protocol 5 and one base station with firmware 4.2.3. If yours is different, a diagnostics file is what it takes to add it: it has the last packets in it, without the address of the thermometer. [The protocol](https://github.com/tylerfeldstein/chefiq-local/blob/main/docs/developers/protocol.md) says which bytes are known.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: On the box, or in the Chef iQ app.
+      placeholder: CQ60
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware
+      description: The Chef iQ app shows it for the thermometer and for the base station.
+  - type: dropdown
+    id: works
+    attributes:
+      label: How far does it get?
+      options: [It is never found, It is found but shows no temperatures, It shows wrong temperatures, It works and I want to say so, The base station does not pair, The base station pairs but passes on nothing]
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: "Leave the thermometer out of its dock near a receiver for five minutes. Then, in Home Assistant: Settings > Devices & services > Chef iQ (local) > the menu with three dots > Download diagnostics. Drag the file here."
+    validations:
+      required: true
+  - type: textarea
+    id: compare
+    attributes:
+      label: What did the Chef iQ app show at that moment?
+      description: "The temperature of every sensor, the air and the battery. With these numbers the bytes can be told apart."

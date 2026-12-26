@@ -52,12 +52,18 @@ station:
     press:
       selector:
         boolean:
-    on:
+    "on":
       selector:
         boolean:
     reset:
       selector:
         boolean:
+    sleeps:
+      selector:
+        number:
+          min: 1
+          max: 86400
+          unit_of_measurement: s
 receivers:
   fields:
     names:

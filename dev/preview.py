@@ -6,7 +6,7 @@ kitchen; what only Home Assistant can do (Bluetooth, phones, settings) is imitat
 Then open http://localhost:8377/cook?at=60: a roast 60 minutes into its cook. PORT in the environment changes the port. The page loads itself again when
 one of its files is saved, and the keys in the corner jump ahead in time. Other parts of the address, in any combination:
 
-  what is cooking   at=60 minutes in, food=salmon, alert=125 (°F), cook=0 hot but nobody said what it is, out=5 minutes since it came out, later=20 minutes
+  what is cooking   at=60 minutes in, food=salmon, oven=225 (°F), alert=125 (°F), cook=0 hot but nobody said what it is, out=5 minutes since it came out, later=20 minutes
                     ahead, marks=1 notes of the chef, past=1 earlier cooks, probes=4 so many thermometers with food (1 to 9), idle=1 nothing in use
   the thermometer   sensors=1 or 3, missing=2 a sensor without a reading, quiet=6 silent for 6 minutes, docked=1, color=2f7fd6
   the house         units=C, lang=de, clock=24, notadmin=1, nobody=1 no thermometer yet (begins the first run), radio=none or off, seek=none nothing is heard,
@@ -42,6 +42,13 @@ PLACE, STATION = "C0:FF:EE:00:00:%02X", {"address": "C0:FF:EE:00:01:00", "name":
 ADMIN = ("seek", "probe/", "phones", "settings", "station/")
 
 
+ahead = 0.0   # how far dev/moving.mjs has let the clock run
+
+
+def clock():
+    return time.time() + ahead
+
+
 def key_of(address):
     return address.lower().replace(":", "")
 
@@ -51,7 +58,7 @@ class Room:
 
     def __init__(self, query):
         self.query, self.k, self.listeners, self.seekers = query, kitchen.Kitchen(), {}, {}
-        now = self.opened = time.time()
+        now = self.opened = clock()
         self.sims, self.quiet, self.away = {}, now - float(query["quiet"]) * 60 if "quiet" in query else None, False
         self.title, self.sidebar, self.version = "Cook", True, "1.0.0"
         self.station = None if query.get("station", "none") == "none" else {"name": "Oven", "use": query["station"] != "unused", "connected": query["station"] == "on"}
@@ -99,7 +106,7 @@ class Room:
         return int(self.query.get("sensors", 4))
 
     def earlier(self):
-        now, past = time.time(), [("beef-roast", 134, 11160), ("salmon", 127, 1080), ("chicken", 168, 3420)] if "past" in self.query else []
+        now, past = clock(), [("beef-roast", 134, 11160), ("salmon", 127, 1080), ("chicken", 168, 3420)] if "past" in self.query else []
         for i, (name, peak, long) in enumerate(past):
             days = (i + 1) * 6 * 86400
             curve = [[round(long * j / 40), 200, *([round(40 + (peak - 40 + s) * (j / 40) ** (1.5 - s / 60), 1) for s in (0, 4, 12, 25)][:self.sensors] + [None] * 4)[:4]] for j in range(41)]
@@ -112,7 +119,8 @@ class Room:
         size, shape, h, hours = SIZES.get(food, (5, 1.4, 22, 4))
         if "out" in moved:
             hours = max(hours, moved["out"] / 3600 + 2)
-        rows = oven.cook(size, OVENS.get(food, 325), geometry=shape, h=h, hours=hours, **moved)
+        heat = float(self.query["oven"]) if "oven" in self.query and key == next(iter(self.k.probes)) else OVENS.get(food, 325)
+        rows = oven.cook(size, heat, geometry=shape, h=h, hours=hours, **moved)
         before = [(t, *rows[0][1:5], 72) for t in range(-150, 0, 30)]   # it was in the food before the food went in
         self.sims[key] = (before + list(rows), base, food)
 
@@ -147,8 +155,18 @@ class Room:
             cook["forecast"], cook["said"] = None, [[at - seconds, then - seconds] for at, then in cook["said"]]
             cook["marks"] = [{**m, "at": round(m["at"] - seconds)} for m in cook["marks"]]
         self.sims = {k: (rows, base - seconds, food) for k, (rows, base, food) in self.sims.items()}
-        end = time.time()
+        end = clock()
         for at in range(int(end - seconds), int(end) + 1, 30):
+            for key in self.sims:
+                self.feed(key, at)
+            self.step(at)
+
+    def on(self, seconds):
+        """The clock itself goes on, for all pages, and what happens in between is played. jump() would move the curves back instead."""
+        global ahead
+        begin = clock()
+        ahead += seconds
+        for at in (*range(int(begin) + 30, int(begin + seconds), 30), begin + seconds):
             for key in self.sims:
                 self.feed(key, at)
             self.step(at)
@@ -175,7 +193,7 @@ class Room:
         self.now(to)
 
     def now(self, to=None):
-        now = time.time()
+        now = clock()
         view, linked = self.k.view(now), self.station and self.station["use"] and self.station["connected"]
         for i, p in enumerate(view["probes"]):
             there = not p["quiet"]
@@ -191,7 +209,7 @@ class Room:
 
     def heard(self):
         """What a page that adds a thermometer is told."""
-        age, problem = time.time() - self.opened, self.query.get("radio")
+        age, problem = clock() - self.opened, self.query.get("radio")
         if problem or "none" == self.query.get("seek"):
             return []
         found = []
@@ -236,8 +254,8 @@ class Room:
     # ---- what somebody presses ----
 
     def do(self, what, m):
-        k, now, number = self.k, time.time(), None
-        if "refuse" in self.query and what != "jump":
+        k, now, number = self.k, clock(), None
+        if "refuse" in self.query and what not in ("jump", "on"):
             raise kitchen.Refused("not_loaded", "It is not running")
         if self.away:
             raise kitchen.Refused("not_loaded", "It is not running")
@@ -259,6 +277,8 @@ class Room:
             k.review(m["cook"], m["verdict"], m.get("note", ""))
         elif what == "jump":
             self.jump(m["seconds"])
+        elif what == "on":
+            self.on(m["seconds"])
         else:
             raise kitchen.Refused("unknown_command", f"Unknown command: {what}")
         self.step(now)
@@ -281,7 +301,7 @@ class Room:
             if number in taken:
                 raise kitchen.Refused("number_taken", "This number is taken")
             k.put(key_of(address), number, m.get("name") or f"Probe {number}", m.get("color") or COLORS[number - 1], address)
-            k.probes[key_of(address)].hear(time.time(), found["air"], found["tips"], 91, found["signal"], "Kitchen")
+            k.probes[key_of(address)].hear(clock(), found["air"], found["tips"], 91, found["signal"], "Kitchen")
         elif what == "probe/change":
             probe = k.probes[m["probe"]]
             number = m.get("number", probe.number)
@@ -290,7 +310,7 @@ class Room:
             name = m.get("name", "" if probe.name == f"Probe {probe.number}" else probe.name) or f"Probe {number}"
             k.put(probe.key, number, name, m.get("color", probe.color), probe.address)
         elif what == "probe/remove":
-            k.take(m["probe"], time.time())
+            k.take(m["probe"], clock())
             self.sims.pop(m["probe"], None)
         elif what == "phones":
             shown = [] if self.query.get("phones") == "none" else [p for p in PHONES if p["key"] != "c" or "c" in self.phones]
@@ -354,10 +374,10 @@ async def talk(request):
                 continue
             for key in room.sims:
                 n = len(room.k.probes[key].trail)
-                room.feed(key, time.time())
+                room.feed(key, clock())
                 if len(room.k.probes[key].trail) != n:
                     room.tell({"type": "reading", "probe": key, "row": room.k.probes[key].trail[-1]})
-            room.step(time.time())
+            room.step(clock())
             room.now()
 
     async def leave():

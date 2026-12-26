@@ -15,7 +15,8 @@ from . import packets
 
 SERVICE, REPORTS, PROBES = (f"048a{part}-cd06-4d57-a048-ccd5cb9f8f43" for part in ("00ff", "f000", "f010"))
 PRIVATE = "8a7100fe-0000-0000-0000-000000000000"   # nobody may read what is in there
-OPEN = 60   # seconds
+OPEN = 60       # seconds
+SLEEPS = 1200   # seconds after the last connection began, as the real one does it
 
 
 class Station:
@@ -25,6 +26,7 @@ class Station:
         self.bonds = set()          # the receivers that it lets in at any time
         self.fails = 0              # so many of the next connections break off
         self.reports, self.tries, self.read = [], 0, []
+        self.sleeps, self.connected = SLEEPS, None   # when it switches itself off, and when somebody connected last
 
     def press(self):
         """Twice, on its power button."""
@@ -35,13 +37,15 @@ class Station:
         return self.opened is not None and time.monotonic() - self.opened < OPEN
 
     def switch(self, on):
-        self.on = on
+        self.on, self.connected = on, None
         if not on and self.link:
             self.link.lost()
 
     def speak(self, receivers, reports=None):
         """To whoever is connected, or to everybody that it is there. Never both."""
         self.reports = self.reports if reports is None else reports
+        if self.connected is not None and time.monotonic() - self.connected >= self.sleeps:
+            self.switch(False)
         if self.on and self.link:
             for one in self.reports if self.link.told else ():
                 self.link.told(bytearray(one))
@@ -79,6 +83,7 @@ class Client(BaseBleakClient):
                 raise BleakError("The device hung up")
             if pair:
                 await self.pair()
+        station.connected = time.monotonic()
         station.link, self.services = self, BleakGATTServiceCollection()
         for number, (service, characteristics) in enumerate(((SERVICE, (REPORTS, PROBES)), (PRIVATE, (PRIVATE.replace("00fe", "0001"),))), 1):
             self.services.add_service(place := BleakGATTService(None, number * 10, service))

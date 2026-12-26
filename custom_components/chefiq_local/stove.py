@@ -27,7 +27,7 @@ ASK_EVERY = 30        # seconds between two forecasts of a cook
 SHARE = 20            # and at least this many times what the last one took, so a small computer has time for something else
 BEGINNING = 180       # seconds after a start in which receivers and phones may still be on their way
 UNKNOWN = 300         # seconds in which a probe said only what nobody understands
-SET_BACK = 30         # seconds. A clock that is set back further than that is noticed
+SET_BACK = 30         # seconds. A clock that jumps further than that is noticed
 
 
 class Stove:
@@ -323,8 +323,10 @@ class Stove:
     def tick(self, _=None):
         now = time.time()
         offset = now - self.hass.loop.time()
-        if offset < self.offset - SET_BACK:
-            self.kitchen.shift(offset - self.offset)
+        if (jump := offset - self.offset) < -SET_BACK:
+            self.kitchen.shift(jump)
+        elif jump > SET_BACK and self.kitchen.behind:   # it is right again, as on a small computer that has reached a time server
+            self.kitchen.shift(min(jump, self.kitchen.behind))
         self.offset = offset
         self.radio.tidy()
         if self.units():

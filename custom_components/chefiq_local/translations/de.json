@@ -281,7 +281,7 @@
     },
     "station_stuck": {
       "title": "{name} ist zu hören, verbindet sich aber nicht",
-      "description": "Home Assistant versucht seit einer Weile, sich mit der Basisstation {name} zu verbinden. Bring sie näher an einen Bluetooth-Adapter oder Proxy. Wenn sie zurückgesetzt wurde, oder wenn sie über einen Empfänger gekoppelt wurde, den es nicht mehr gibt, kopple sie neu: Öffne Cook, wähle „Basisstation hinzufügen“ und drück ihren Netzschalter zweimal. Wenn du sie nicht benutzen willst, schalte sie in Cook aus oder entferne sie. Diese Meldung verschwindet von selbst."
+      "description": "Home Assistant versucht seit einer Weile, sich mit der Basisstation {name} zu verbinden. Bring sie näher an einen Bluetooth-Adapter oder Proxy. Wenn sie zurückgesetzt wurde, oder wenn sie über einen Empfänger gekoppelt wurde, den es nicht mehr gibt, kopple sie neu: Öffne Cook, wähle „Basisstation hinzufügen“ und drück ihren Netzschalter zweimal. Wenn sie sich inzwischen selbst ausgeschaltet hat, schaltet ihr Netzschalter sie wieder ein. Wenn du sie nicht benutzen willst, schalte sie in Cook aus oder entferne sie. Diese Meldung verschwindet von selbst."
     },
     "unknown_packets": {
       "title": "{name} sagt etwas, das Cook nicht versteht",

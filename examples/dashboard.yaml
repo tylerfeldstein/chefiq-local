@@ -1,0 +1,24 @@
+# A view for a dashboard: the card, and the same numbers as entities below it. In the dashboard: Edit > the menu with three dots > Raw configuration
+# editor, and add it under "views:". The entities are those of a thermometer that is called "Probe 1".
+- title: Kitchen
+  path: kitchen
+  type: sections
+  sections:
+    - type: grid
+      cards:
+        - type: custom:chefiq-card
+          title: Oven
+        - type: custom:chefiq-card
+          title: Only the first one
+          probes: [1]
+    - type: grid
+      cards:
+        - type: tile
+          entity: sensor.probe_1_ready_at
+        - type: tile
+          entity: number.probe_1_target
+        - type: history-graph
+          hours_to_show: 4
+          entities:
+            - sensor.probe_1_middle
+            - sensor.probe_1_air

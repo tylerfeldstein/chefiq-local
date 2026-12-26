@@ -164,6 +164,7 @@ class Kitchen:
         self.cooks = {}        # probe key -> cook
         self.past = []         # newest first
         self.before = {}       # probe key -> (number of the last press, the cook before it, the probe's since)
+        self.behind = 0        # seconds that everything was moved back, because the clock was set back
         self.news = []         # what happened since somebody asked: (probe key, kind, what is on it, its temperature)
 
     # ---- the probes ----
@@ -557,7 +558,9 @@ class Kitchen:
             self.shift(now - newest)
 
     def shift(self, by):
-        """The clock was set back: what was measured goes back with it, or the time of a cook would stand still until the clock is there again."""
+        """The clock was set back: what was measured goes back with it, or the time of a cook would stand still until the clock is there again.
+        When it is set right after that, it all goes ahead again, but not further than it went back."""
+        self.behind = max(0, self.behind - by)
         def moved(moment):
             return moment and moment + by
         for probe in self.probes.values():

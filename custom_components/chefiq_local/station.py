@@ -4,6 +4,10 @@ It stands beside the oven, hears the probes better than a receiver in another ro
 It gives a bond for about a minute after its power button was pressed twice; before and after that it hangs up on strangers. Whoever has a bond
 is let in at any time. While Home Assistant is connected the station does not broadcast, so no phone reaches it over Bluetooth.
 
+It switches itself off 20 minutes after somebody connected, also while the connection stands and the probes are out (seen on one device). A new
+connection begins the 20 minutes again. So while a probe is out of its dock the connection is made anew before that. With all of them in their
+docks it is left alone and may switch itself off; its power button switches it on again.
+
 Only two things of it are used: the list of its probes and their reports. Nothing is written to it, and what it knows about the Wi-Fi and the
 account is never read (docs/developers/protocol.md). Connections go through Home Assistant's own Bluetooth, so through adapters and proxies.
 Each station is a subentry of the entry "Cook", like a probe.
@@ -45,6 +49,10 @@ PATIENCE = 300        # seconds until one that nobody hears is tried all the sam
 STEADY = 60           # a connection that held so long was a good one
 STUCK = 900           # seconds in which it was heard and no connection came about
 HANG_UP = 15          # seconds for saying goodbye
+RENEW = 900           # seconds after which a connection is made anew while a probe is out of its dock
+IN_USE = 300          # seconds that one counts as out after the last report that said so
+LOOK = 10             # seconds. An older connection looks so often whether one came out in the meantime
+AGAIN = 10            # seconds until it broadcasts again after Home Assistant hung up. It takes about one
 
 
 # ---- which there are ----
@@ -169,6 +177,7 @@ class Station:
         self.source = self.signal = None      # the receiver that hears it or is connected to it, and how well that one heard it last
         self.members = {}                     # address of a probe -> the time in its last report
         self.reported = 0                     # when the last one came
+        self.out = -IN_USE                    # when one was last out of its dock, in the loop's time
         self.unknown = set()                  # what nobody understands: (tag, type, length)
         self.failures, self.trouble = 0, None   # in a row, and what kind the last one was
         self.since = hass.loop.time()         # connected, or not, since then
@@ -229,37 +238,62 @@ class Station:
         every few minutes finds one that is still connected from before."""
         if before:
             await asyncio.wait([before])
+        try:
+            await self._connect_always()
+        finally:
+            self._here(False)
+
+    async def _connect_always(self):
         pause = FIRST
         while True:
             self._sounds.clear()
             began = self.hass.loop.time()
             if device := bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True):
                 try:
-                    await self._hold(device)
+                    renew = await self._hold(device)
                     self.trouble = None
+                    if renew:   # nobody hears of it, unless the new connection fails
+                        await self._sound(AGAIN)
+                        continue
                 except Exception as err:   # what exactly depends on the receiver. None of it may end this
                     self.failures, self.trouble = self.failures + 1, type(err).__name__
                     _LOGGER.debug("No connection to %s: %s", self.name, err or type(err).__name__)
                 self._say(False)
+                self._here(False)
                 pause = FIRST if self.hass.loop.time() - began >= STEADY and not self.trouble else min(pause * 2, LONGEST)
+            elif self.connected:   # it did not come back after the connection was to be made anew
+                self._say(False)
+                self._here(False)
             await asyncio.sleep(pause)
-            with suppress(TimeoutError):
-                async with asyncio.timeout(PATIENCE):
-                    await self._sounds.wait()
+            await self._sound(PATIENCE)
+
+    async def _sound(self, patience):
+        with suppress(TimeoutError):
+            async with asyncio.timeout(patience):
+                await self._sounds.wait()
 
     async def _hold(self, device):
-        """Connected until one of the two hangs up."""
+        """Connected until one of the two hangs up. True if that was only to make the connection anew."""
         gone = asyncio.Event()
         client = await connector.establish_connection(connector.BleakClientWithServiceCache, device, self.name, lambda _: gone.set(), max_attempts=3)
         try:
             await client.start_notify(REPORTS, lambda _, message: self._reported(message))
             self._here(True)
+            self._sounds.clear()   # from now on it does not broadcast until the end
             with suppress(BleakError):   # without the list, the reports tell which probes it has, only later
                 for one in report.read(await client.read_gatt_char(PROBES)):
                     self.members.setdefault(one.address, None)
-            await gone.wait()
+            wait = RENEW
+            while True:
+                try:
+                    async with asyncio.timeout(wait):
+                        await gone.wait()
+                    return False
+                except TimeoutError:
+                    if self.hass.loop.time() - self.out < IN_USE:
+                        return True
+                    wait = LOOK
         finally:
-            self._here(False)
             if self._unpair:
                 with suppress(Exception):   # an old proxy cannot do it
                     await client.unpair()
@@ -267,9 +301,6 @@ class Station:
 
     @callback
     def _here(self, connected):
-        if connected == self.connected:
-            return
-        self.connected, self.since = connected, self.hass.loop.time()
         if connected:
             self.failures = 0
             self.source = next((a.source for a in get_manager().async_current_allocations() or [] if self.address in a.allocated), self.source)
@@ -277,7 +308,9 @@ class Station:
             self._say(True)
         else:
             self.members = dict.fromkeys(self.members)
-        self._changed()
+        if connected != self.connected:
+            self.connected, self.since = connected, self.hass.loop.time()
+            self._changed()
 
     def _say(self, connected):
         """In the log, once when it is lost and once when it is back."""
@@ -294,4 +327,6 @@ class Station:
             self.unknown |= one.unknown
             if not one.time or self.members.get(one.address) != one.time:   # the same time once more is nothing new
                 self.members[one.address] = one.time
+                if not one.docked:
+                    self.out = self.hass.loop.time()
                 self._hear(self, one)

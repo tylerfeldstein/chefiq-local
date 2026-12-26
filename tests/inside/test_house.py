@@ -32,6 +32,25 @@ class Found(House):
             await asyncio.sleep(0.06)
         self.assertLessEqual(abs(asked.count(150) - asked.count(160)), 1, asked)
 
+    async def test_a_clock_that_is_set_back_and_right_again(self):
+        """The cook is not two hours longer after that."""
+        await self.taken(ONE)
+        await self.browser().do("start", probe=KEY1, food="ham", alert=140)
+        await self.cook_to(100, minutes=20)
+        self.stove.tick()
+        kitchen = self.stove.kitchen
+        began, rows = kitchen.cooks[KEY1]["began"], [row[0] for row in kitchen.probes[KEY1].trail]
+        self.later -= 7200
+        self.stove.tick()
+        self.assertAlmostEqual(kitchen.cooks[KEY1]["began"], began - 7200, delta=2)
+        self.later += 7200 + 600   # and the ten minutes that it was off
+        self.stove.tick()
+        self.assertAlmostEqual(kitchen.cooks[KEY1]["began"], began, delta=2)
+        self.assertLessEqual(max(abs(a - b) for a, b in zip(rows, (row[0] for row in kitchen.probes[KEY1].trail))), 2)
+        self.later += 7200   # time that passed while the computer slept is time
+        self.stove.tick()
+        self.assertAlmostEqual(kitchen.cooks[KEY1]["began"], began, delta=2)
+
 
 if __name__ == "__main__":
     main()

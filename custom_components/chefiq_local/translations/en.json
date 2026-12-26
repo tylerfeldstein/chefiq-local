@@ -281,7 +281,7 @@
     },
     "station_stuck": {
       "title": "{name} is heard, but does not connect",
-      "description": "Home Assistant has tried for a while to connect to the base station {name}. Bring it closer to a Bluetooth adapter or proxy. If it was reset, or if it was paired through a receiver that is gone, pair it again: open Cook, choose Add base station, and press its power button twice. If you do not want to use it, switch it off in Cook or remove it. This message goes away by itself."
+      "description": "Home Assistant has tried for a while to connect to the base station {name}. Bring it closer to a Bluetooth adapter or proxy. If it was reset, or if it was paired through a receiver that is gone, pair it again: open Cook, choose Add base station, and press its power button twice. If it has switched itself off in the meantime, its power button switches it on again. If you do not want to use it, switch it off in Cook or remove it. This message goes away by itself."
     },
     "unknown_packets": {
       "title": "{name} says something that Cook does not understand",

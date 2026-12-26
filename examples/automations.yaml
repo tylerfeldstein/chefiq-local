@@ -1,0 +1,74 @@
+# Automations to copy. In Home Assistant: Settings > Automations & scenes > Create automation > the menu with three dots > Edit in YAML, and paste one
+# of them without the leading "- ". The entities are those of a thermometer that is called "Probe 1"; yours may have other names.
+
+- alias: Light in the kitchen when the food is ready
+  description: Turns the light red at the target, and back to white when the food came out.
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: event.probe_1_cook
+      not_from: unavailable
+  conditions:
+    - condition: state
+      entity_id: event.probe_1_cook
+      attribute: event_type
+      state: [reached, out]
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.kitchen
+      data:
+        rgb_color: "{{ [229, 9, 20] if trigger.to_state.attributes.event_type == 'reached' else [255, 255, 255] }}"
+
+- alias: Say on a speaker that the oven can be opened
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: event.probe_1_cook
+      not_from: unavailable
+  conditions:
+    - condition: state
+      entity_id: event.probe_1_cook
+      attribute: event_type
+      state: [soon, reached]
+  actions:
+    - action: tts.speak
+      target:
+        entity_id: tts.home_assistant_cloud
+      data:
+        media_player_entity_id: media_player.kitchen
+        message: >-
+          {% set food = state_translated('sensor.probe_1_food') %}
+          {% if trigger.to_state.attributes.event_type == 'soon' %}{{ food }}: about ten minutes left.
+          {% else %}{{ food }} has reached {{ trigger.to_state.attributes.temperature | round }} degrees. Take it out.{% endif %}
+
+- alias: The oven has gone cold
+  description: Food is cooking and the air around it falls below 150 °F for ten minutes.
+  mode: single
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.probe_1_air
+      below: 150
+      for: "00:10:00"
+  conditions:
+    - condition: state
+      entity_id: sensor.probe_1_stage
+      state: [cooking, soon]
+  actions:
+    - action: persistent_notification.create
+      data:
+        title: The oven has gone cold
+        message: "The air at the food is at {{ states('sensor.probe_1_air') }} degrees."
+
+- alias: Start the roast from a button
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: input_button.roast
+      not_from: [unavailable, unknown]
+  actions:
+    - action: chefiq_local.start
+      data:
+        probe: 1
+        food: beef-roast
+        target: 125   # in the unit of your Home Assistant
