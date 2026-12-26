@@ -233,7 +233,7 @@
           "salmon": "Salmon",
           "fish": "White fish",
           "bread": "Bread",
-          "other": "Something else"
+          "other": "Quick cook"
         }
       },
       "stage": {
@@ -326,7 +326,7 @@
         "salmon": "Salmon",
         "fish": "White fish",
         "bread": "Bread",
-        "other": "Something else"
+        "other": "Quick cook"
       }
     },
     "note": {
@@ -334,6 +334,9 @@
         "turned": "Turned",
         "basted": "Basted",
         "wrapped": "Wrapped",
+        "off_heat": "Off the heat",
+        "on_heat": "Back on the heat",
+        "heat": "Heat changed",
         "other": "Something else"
       }
     }
@@ -349,7 +352,7 @@
         },
         "food": {
           "name": "Food",
-          "description": "What is on it."
+          "description": "What is on it. Without it the cook is recorded as a quick cook, without a product."
         },
         "target": {
           "name": "Target",

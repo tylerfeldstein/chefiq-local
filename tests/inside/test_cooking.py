@@ -75,6 +75,9 @@ class Cooking(House):
         self.assertAlmostEqual((await self.do("out", probe=1))["temperature"], 120, delta=0.1)
         done = await self.do("finish", probe=1)
         self.assertEqual((done["remembered"], done["food"], self.stove.kitchen.past[0]["marks"][0]["text"]), (True, "turkey", "Potatoes"))
+        await self.do("start", probe=1)
+        self.assertEqual(self.stove.kitchen.cooks[KEY1]["food"], "other", "without a food it is a quick cook")
+        await self.do("finish", probe=1)
         for action, data, code in (("out", {"probe": 1}, "over"), ("start", {"probe": 8, "food": "ham"}, "no_probe"), ("start", {"probe": 1, "food": "ham", "target": 900}, "no_target")):
             with self.assertRaises(ServiceValidationError) as refused:
                 await self.do(action, **data)

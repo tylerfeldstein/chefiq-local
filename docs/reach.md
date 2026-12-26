@@ -8,7 +8,7 @@ how to see how well each thermometer is heard, and what helps.
 On the page **Cook**, open **Reach** at the very bottom. For each receiver it lists how strong it hears your thermometers at
 this moment:
 
-<img src="images/reach/list.webp" width="320" alt="Reach. Above the list it says that all Bluetooth devices listen at the same time and the strongest is the source. The Bluetooth proxy Kitchen hears both probes with a good signal, -72 and -77 dBm. The Bluetooth adapter Home Assistant hears Probe 1 at the edge, -91 dBm, and Probe 2 not at all. A base station is nearby.">
+<img src="images/reach/list.webp" width="320" alt="Reach. Above the list it says that all Bluetooth devices listen at the same time and the strongest is the source. The Bluetooth proxy Kitchen hears both probes with a good signal, -72 and -77 dBm. The Bluetooth adapter Home Assistant hears Probe 1 with a very weak signal, -91 dBm, and Probe 2 not at all. A base station is nearby.">
 
 Put the thermometer where it will be later, close the oven door, and look at the numbers for a minute. They're negative, and
 closer to zero is better:
@@ -18,7 +18,7 @@ closer to zero is better:
 | Strong | -65 or better | Every reading arrives |
 | Good | -65 to -78 | The same |
 | Weak | -78 to -88 | Readings are missed now and then, which doesn't matter |
-| At the edge | Below -88 | Gaps of minutes. Do something about it. |
+| Very weak | Below -88 | Gaps of minutes. Do something about it. |
 
 One reading every 15 seconds is enough for the page, and the thermometer sends one every second. So a weak signal is fine as
 long as it doesn't get worse.
@@ -26,7 +26,7 @@ long as it doesn't get worse.
 ## Carry it from room to room
 
 You don't choose a receiver. Every Bluetooth adapter, every proxy and every paired base station listens at the same time, and
-the page marks the strongest one as the **Source** of a thermometer. The others aren't switched off meanwhile: a reading counts
+the page marks the strongest one as the **Source in use** of a thermometer. The others aren't switched off meanwhile: a reading counts
 whoever delivers it. If you carry a thermometer from the kitchen to the office, the receiver there goes on where
 the others stop, and the curve has no hole as long as one of them hears it. A receiver that you add to Home Assistant later joins
 in by itself.

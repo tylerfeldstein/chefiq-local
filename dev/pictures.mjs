@@ -23,6 +23,7 @@ const PICTURES = [
   ["cook/two-phone", `/cook?at=100&${ROAST}&probes=2`, PHONE],
   ["cook/curves", `/cook?at=100&${ROAST}&marks=1`, TALL(1300), "", `[find("css:.card.curve")]`],
   ["cook/inside", `/cook?at=100&${ROAST}`, TALL(1300), `await press("Inside"); await wait(500);`, `[find("css:.card.curve")]`],
+  ["cook/quick", `/cook?at=60&oven=225&food=other`, PHONE],
   ["cook/what", `/cook?at=40&oven=225&cook=0&past=1`, TALL(960)],
   ["cook/target", `/cook?at=100&${ROAST}`, TALL(1060), `await press("Target 125");`, SHEET],
   ["cook/note", `/cook?at=100&${ROAST}&marks=1`, PHONE, `await press("Note");`],

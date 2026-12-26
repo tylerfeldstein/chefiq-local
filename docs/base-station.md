@@ -78,9 +78,9 @@ The base station switches itself off. On mine it happened 20 minutes after somet
 connection was still there and thermometers were in use. Each new connection gives it another 20 minutes.
 
 Home Assistant makes use of that. While a thermometer is out of its dock, it connects anew every 15 minutes, so the base station
-should stay on until you're done. You don't see any of this, and **Connected** stays where it is. On my base station I measured
-both: the 20 minutes, and that it stayed on past them after it was connected anew. That was done with another program that
-connects the same way, because this integration has only met simulated ones.
+should stay on until you're done. You don't see any of this, and **Connected** stays where it is. On mine it stayed on well past
+its 20 minutes this way. Twice I saw it drop the connection by itself after about 21 minutes, and it was back within ten seconds.
+Your other receivers go on listening in the meantime.
 
 When all thermometers are in their docks, Home Assistant leaves it alone, and it goes off after a while. Nothing can switch it
 on from afar. So before the next cook, press its power button once if it's off. The page **Cook** reminds you as soon as a

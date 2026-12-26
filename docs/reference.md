@@ -62,9 +62,9 @@ All of them are called `chefiq_local.` and the name. `probe` is the number of th
 
 | Action | Fields | Answer |
 |---|---|---|
-| `start` | `probe`, `food`, `target` (if you want one), `phones` (true if you leave it out) | `cook`, `began` |
+| `start` | `probe`, `food` (a quick cook if you leave it out), `target` (if you want one), `phones` (true if you leave it out) | `cook`, `began` |
 | `set_target` | `probe`, `target` (without it the target is taken away) | |
-| `note` | `probe`, `kind`: `turned`, `basted`, `wrapped` or `other`, `text` of up to 60 characters | |
+| `note` | `probe`, `kind`: `turned`, `basted`, `wrapped`, `off_heat`, `on_heat`, `heat` or `other`, `text` of up to 60 characters | |
 | `out` | `probe` | `temperature` |
 | `finish` | `probe` | `remembered`, `food`, `cook`, `minutes`, `highest`, `came_out_at` |
 
@@ -88,7 +88,7 @@ why, for example that something is on this thermometer already.
 | `salmon` | Salmon | 100, 155 °F |
 | `fish` | White fish | 110, 160 °F |
 | `bread` | Bread | 170, 212 °F |
-| `other` | Something else | 80, 212 °F |
+| `other` | Quick cook, without a product | 80, 212 °F |
 
 The names on each scale are in [Cooking](cooking.md#the-temperatures-it-suggests).
 

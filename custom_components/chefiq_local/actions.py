@@ -66,7 +66,7 @@ def _here(kitchen, value):
 
 
 ACTIONS = {   # name -> (what it does, its fields, whether it answers)
-    "start": (_start, {vol.Required("food"): vol.In(FOODS), vol.Optional("target"): TARGET, vol.Optional("phones", default=True): cv.boolean}, SupportsResponse.OPTIONAL),
+    "start": (_start, {vol.Optional("food", default="other"): vol.In(FOODS), vol.Optional("target"): TARGET, vol.Optional("phones", default=True): cv.boolean}, SupportsResponse.OPTIONAL),
     "set_target": (_set_target, {vol.Optional("target"): TARGET}, SupportsResponse.NONE),
     "out": (_out, {}, SupportsResponse.OPTIONAL),
     "finish": (_finish, {}, SupportsResponse.OPTIONAL),

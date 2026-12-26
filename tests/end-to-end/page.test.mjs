@@ -14,10 +14,10 @@ test("nothing was cooked yet: the page offers what is missing", async () => {
   await simulate("set", { name: "Probe 1", tips: [45, 46, 48, 52], air: 68 });
   told = await watch(here.house.cook);
   phone = await here.chrome.open(here.house.cook, "/cook", PHONE);
-  await phone.see("What is it?", 30);
+  await phone.see("What are you cooking?", 30);
   await phone.see("None chosen yet, so nothing rings");
   computer = await here.chrome.open(here.house.guest, "/cook");
-  const text = await computer.see("What is it?", 30);
+  const text = await computer.see("What are you cooking?", 30);
   assert.ok(!text.includes("Reach") && text.includes("can be changed by an administrator"), "who does not manage is told who does");
   await picture(phone, "page-first");
 });
@@ -43,11 +43,24 @@ test("both phones are chosen, and one is tried", async () => {
   await home();
 });
 
-test("a steak is put on, with a target, and the other one sees it at once", async () => {
+test("a quick cook starts with one tap, without a product, and takes notes", async () => {
   await simulate("set", { name: "Probe 1", radius: 2, oven: 400 });
   await simulate("pass", { seconds: 240 });
-  await phone.press("What is it?", { nth: 0 });   // two thermometers share the screen, the upper one is the first
+  await phone.press("Quick cook", { nth: 0 });   // two thermometers share the screen, the upper one is the first
+  await until(() => told.cook(KEY1)?.food === "other", 5, "the quick cook");
+  await wait(1);
+  assert.ok(!(await phone.find(key("close"))), "it asks nothing");
+  await phone.press(key("note")); await phone.press("Off the heat");
+  await until(() => told.cook(KEY1).marks.at(-1)?.kind === "off_heat", 5, "the note");
+  await picture(phone, "page-quick");
+});
+
+test("it is a steak after all, with a target, and the other one sees it at once", async () => {
+  await phone.press(key("what"), { nth: 0 });
   await phone.press(key("is", "steak"));
+  await until(() => told.cook(KEY1).food === "steak", 5, "the steak");
+  assert.equal(told.cook(KEY1).marks.length, 1, "the note stays");
+  await wait(1); await phone.press(key("target"));
   await phone.see("Ring at 128°");
   await picture(phone, "page-target");
   for (const other = { selector: '[data-do="who"][aria-pressed="false"]' }; await phone.find(other); await wait(0.3)) await phone.press(other);   // the own one is chosen already
@@ -103,10 +116,10 @@ test("the strongest is the source, and a base station that is off is missed", as
   await phone.see("the strongest one is chosen as its source"); await phone.see("Source"); await picture(phone, "page-reach");
   await simulate("station", { on: false });
   await until(() => !told.now.stations[0].connected, 20, "it to be off");
-  await home(); await phone.see("Press its power button once"); await picture(phone, "page-wanted");
+  await home(); await phone.see("Press the power button on it once"); await picture(phone, "page-wanted");
   await simulate("station", { on: true });
   await until(() => told.now.stations[0].connected, 90, "it to be back");
-  await until(async () => !(await phone.text()).includes("Press its power button once"), 10, "the reminder to go");
+  await until(async () => !(await phone.text()).includes("Press the power button on it once"), 10, "the reminder to go");
 });
 
 test("Home Assistant starts again while the page is open", async () => {

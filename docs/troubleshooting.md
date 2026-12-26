@@ -58,7 +58,7 @@ The cook goes on in the meantime. When the thermometer is back, the forecast wor
 
 ## The wrong thermometer has the food
 
-Tap the name of the food at the top, and select **Nothing. Stop this cook**. Then say on the other one what it is. Its curve is
+Tap the name of the food at the top, and select **Stop this cook**. Then say on the other one what it is. Its curve is
 there from the beginning, because every thermometer on the list is recorded, also when nobody has said what it is on.
 
 To see which one is which, [warm the tip in your hand](thermometers.md#find-out-which-one-is-which).
@@ -111,7 +111,7 @@ If the test rings and the roast didn't:
 ## There's no card on the lock screen
 
 An iPhone needs iOS 17.2 and **Live Activities** for Home Assistant, and it asks once whether you want them. Android needs
-version 16. Select **Test the card** and answer **No** to see the list for your phone.
+version 16. Select **Test the live display** and answer **No** to see the list for your phone.
 
 On an iPhone a card is taken away by the system after several hours. The alarm comes anyway.
 

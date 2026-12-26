@@ -24,7 +24,8 @@ const heat = (t) => { const v = clamp(t, 40, 219.9), i = HEAT.findLastIndex((s) 
 const MARKS = {
   in: ["chart.in", "M0 -8V3M-4 -1L0 3L4 -1M-7 2.5V7H7V2.5"], out: ["chart.out", "M0 3V-8M-4 -4L0 -8L4 -4M-7 2.5V7H7V2.5"], dip: ["chart.dip", "M-8.5 -4H-4.5L0 5.5L4.5 -4H8.5"], top: ["chart.top", "M0 -6.5L7.5 6H-7.5Z"],
   bare: ["chart.bare", "M-7.5 7.5L1 -1M0 -5L4 -8.5L8 -4L5 0Z"], turned: ["kind.turned", "M-6.5 -.5A6.5 6.5 0 0 1 4.8 -4.5M5.5 -8.5V-4H1M6.5 .5A6.5 6.5 0 0 1 -4.8 4.5M-5.5 8.5V4H-1"],
-  basted: ["kind.basted", "M0 -8.5C3.5 -3.5 6 -1 6 2A6 6 0 0 1 -6 2C-6 -1 -3.5 -3.5 0 -8.5Z", true], wrapped: ["kind.wrapped", "M-8 -5.5H8V5.5H-8ZM-8 -5.5L-3.5 0L-8 5.5M8 -5.5L3.5 0L8 5.5"], other: ["note", "M-4.5 8V-7H6.5L3 -3L6.5 1H-4.5", true],
+  basted: ["kind.basted", "M0 -8.5C3.5 -3.5 6 -1 6 2A6 6 0 0 1 -6 2C-6 -1 -3.5 -3.5 0 -8.5Z", true], wrapped: ["kind.wrapped", "M-8 -5.5H8V5.5H-8ZM-8 -5.5L-3.5 0L-8 5.5M8 -5.5L3.5 0L8 5.5"], off_heat: ["kind.off_heat", "M0 -8.5C1 -4.5 5.5 -3 5.5 2A5.5 6 0 0 1 -5.5 2C-5.5 -.5 -3.5 -2 -3 -4M-8 8L8 -8"],
+  on_heat: ["kind.on_heat", "M0 -8.5C1 -4.5 5.5 -3 5.5 2A5.5 6 0 0 1 -5.5 2C-5.5 -.5 -3.5 -2 -3 -4C-2 -3.5 -1 -3 -1 -2.5C0 -4 .5 -6.5 0 -8.5Z", true], heat: ["kind.heat", "M-4 7V-7M-7.5 -3.5L-4 -7L-.5 -3.5M4 -7V7M.5 3.5L4 7L7.5 3.5"], other: ["note", "M-4.5 8V-7H6.5L3 -3L6.5 1H-4.5", true],
 };
 
 const FIRM = new Set(["out", "top", "bare"]);
@@ -33,10 +34,11 @@ let lone = false;   // it has only one, which needs no number
 
 const CSS = `
 .cc { position: relative; font-size: 15px; line-height: 1.3; color: ${PAPER}; font-feature-settings: "tnum"; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.cc-read { position: absolute; z-index: 1; left: 0; right: 0; bottom: 100%; height: 48px; display: grid; grid-template-columns: 1.35fr 1fr .9fr 1.1fr 50px; gap: 0 8px; align-items: start; background: var(--card, ${CARD}); } .cc-read[hidden] { display: none; } .cc-read > div { min-width: 0; white-space: nowrap; }
+.cc-read { position: absolute; z-index: 1; left: 0; right: 0; bottom: 100%; height: 48px; display: grid; grid-template-columns: minmax(max-content, 1.35fr) minmax(max-content, 1fr) minmax(max-content, .9fr) minmax(max-content, 1.1fr) 50px; gap: 0 8px; align-items: start; background: var(--card, ${CARD}); } .cc-read[hidden] { display: none; } .cc-read > div { min-width: 0; white-space: nowrap; }
 .cc-read span { display: flex; align-items: center; gap: 5px; height: 19px; font-size: 13px; color: ${QUIET}; } .cc-read b { display: block; font-size: 18px; line-height: 25px; font-weight: 700; letter-spacing: -.015em; }
-.cc[data-tiny] .cc-read { gap: 0 5px; grid-template-columns: 74px 1fr .9fr 1.2fr 44px; } .cc[data-tiny] .cc-now { width: 44px; } .cc[data-tiny] .cc-read b { font-size: 16px; letter-spacing: -.03em; }
-.cc-dots { display: none; } .cc[data-wide] .cc-read { grid-template-columns: 92px 62px 58px 70px 1fr 50px; } .cc[data-wide] .cc-dots { display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; gap: 4px; height: 44px; } .cc-dots > div { display: flex; align-items: center; gap: 4px; } .cc-dots > [hidden] { display: none; } .cc-dots b { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.cc[data-tiny] .cc-read { gap: 0 5px; grid-template-columns: minmax(max-content, 74px) minmax(max-content, 1fr) minmax(max-content, .9fr) minmax(max-content, 1.2fr) 44px; } .cc[data-tiny] .cc-now { width: 44px; } .cc[data-tiny] .cc-read b { font-size: 16px; letter-spacing: -.03em; }
+.cc-dots { display: none; } .cc[data-wide] .cc-read:not([data-fit="2"], [data-fit="3"], [data-fit="4"]) { grid-template-columns: minmax(max-content, 92px) minmax(max-content, 62px) minmax(max-content, 58px) minmax(max-content, 70px) minmax(max-content, 1fr) 50px; } .cc[data-wide] .cc-dots { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-evenly; align-items: center; gap: 0 10px; height: 44px; }
+.cc[data-wide] .cc-read[data-fit="1"] .cc-dots { grid-template-columns: repeat(2, max-content); } .cc[data-wide] .cc-read:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .cc-dots { display: none; } .cc-read[data-fit="4"] { grid-template-columns: minmax(max-content, 1.35fr) minmax(max-content, 1fr) minmax(max-content, .9fr) 44px !important; } .cc-read[data-fit="4"] [data-k=rate] { display: none; } .cc-dots > div { display: flex; align-items: center; gap: 4px; } .cc-dots > [hidden] { display: none; } .cc-dots b { font-size: 16px; line-height: 22px; font-weight: 650; letter-spacing: -.01em; }
 .cc i { flex: none; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: inset 0 0 0 2px var(--c); color: #0a0a0a; font-style: normal; font-size: 12px; font-weight: 750; line-height: 1; } .cc i.off { background: none; color: var(--c); }
 .cc .old { color: #ffb020; }
 .cc-now { width: 50px; height: 44px; padding: 0; text-align: center; border: 0; border-radius: 12px; font: inherit; font-weight: 680; color: #fff; background: #e50914; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -44,6 +46,7 @@ const CSS = `
 .cc-strip { position: absolute; left: 0; right: 0; bottom: 0; height: ${STRIP}px; touch-action: pan-y; cursor: grab; -webkit-tap-highlight-color: transparent; } .cc-marks button { position: absolute; width: 36px; height: 44px; margin: -22px 0 0 -18px; padding: 0; border: 0; background: none; pointer-events: none; }
 .cc :focus-visible { outline: 3px solid ${PAPER}; outline-offset: 1px; border-radius: 8px; } .cc[data-touch] .cc-glass:focus-visible, .cc[data-touch] .cc-strip:focus-visible { outline: 0; }
 .cc svg text { font-size: 13px; font-weight: 500; fill: ${QUIET}; } .cc svg .m { text-anchor: middle; } .cc svg .e { text-anchor: end; } .cc svg .p { fill: ${PAPER}; font-weight: 650; } .cc svg .h { paint-order: stroke; stroke: ${CARD}; stroke-width: 4px; stroke-linejoin: round; } .cc svg .r { fill: ${RED}; font-weight: 700; } .cc svg .n { fill: #0a0a0a; font-weight: 750; font-size: 12px; text-anchor: middle; } .cc svg .v { fill: ${PAPER}; font-weight: 700; font-size: 14px; }
+.cc-plot > svg:first-child text.h { transition: opacity .15s; } .cc[data-reading] .cc-plot > svg:first-child text.h { opacity: .22; }
 .cc-say { margin: 8px 0 0; min-height: 24px; color: ${QUIET}; text-wrap: pretty; }
 .cc-pen { position: absolute; visibility: hidden; white-space: nowrap; } .cc-table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }`;
 
@@ -92,7 +95,7 @@ function setup(host) {
   // The font of the page may come later than the first chart. Then this word changes its width
   new ResizeObserver(() => { widths.clear(); if (st.shown) { pen = st.pen; draw(st); } }).observe(root.querySelector(".cc-pen"));
   let was = 0;
-  new ResizeObserver(() => { const w = host.clientWidth; if (w && w !== was && st.o) { was = w; st.shown = null; draw(st); } }).observe(host);
+  new ResizeObserver(() => { const w = host.clientWidth; if (w && w !== was && st.o) { was = w; st.shown = null; st.fit = 0; draw(st); } }).observe(host);
   return st;
 }
 
@@ -138,7 +141,7 @@ function entire(st) {
 // How far to the right a window of this length may go: to its own labels, or to the end of what is expected
 const edgeOf = (st, long) => { const { k } = st; if (kindOf(st.kind) === "inside") return Math.max(k.now, k.start + SHORT); const all = entire(st), f = ahead(st), later = st.kind === "rest" ? (k.hope ? st.o.out + k.hope.after * 1.12 : 0) : f ? f.late + long * 0.04 : 0; return Math.min(Math.max(all.to, k.now), Math.max(k.now + (long * ROOM) / st.lay.wide, later)); };
 const held = (st, from, long) => { const a = entire(st); return Math.max(a.from, Math.min(from, edgeOf(st, long) - long)); };
-const ahead = (st) => { const f = st.o.forecast; return f && f.curve?.length && st.o.goal != null && !st.o.out && st.o.live && !st.o.hidden.has(st.k.spot) && f.late > st.k.now && !silent(st) ? f : null; };
+const ahead = (st) => { const f = st.o.forecast; return f && f.curve?.length && st.o.goal != null && !st.o.out && st.o.live && !st.o.docked && !st.o.hidden.has(st.k.spot) && f.late > st.k.now && !silent(st) ? f : null; };
 function windowOf(st) {
   const all = entire(st), { k, own, kind } = st;
   if (own?.from != null) return own;
@@ -577,11 +580,17 @@ function reading(st) {
 }
 
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+// It says as much as there is room for: first the sensors go below each other, then they are left out, then "ago", and at last the rate. While
+// somebody reads on, it only becomes shorter, so that nothing jumps to and fro
 function readout(st) {
-  const { k, o, cells } = st, m = st.read, row = m?.row; st.head.hidden = !m;
+  const { head } = st;
+  for (let fit = st.read ? st.fit ?? 0 : 0; ; fit++) { st.fit = head.dataset.fit = fit; spell(st); if (fit > 3 || !st.read || head.scrollWidth <= head.clientWidth + 1) return; }
+}
+function spell(st) {
+  const { k, o, cells } = st, m = st.read, row = m?.row; st.head.hidden = !m; st.root.toggleAttribute("data-reading", !!m);
   if (!m) return;
   const heart = m.ahead ? m.ahead[0] : core(row, k.spot), out = o.out && m.at >= o.out, since = st.kind === "rest" && known(k.rest?.pulled);
-  const [when, time] = cells.time; put(when, m.hole ? say("not_heard") : m.ahead ? say("chart.later", { span: span(m.at - k.now) }) : out && (st.kind === "rest" || !o.live) ? say("chart.span_out", { span: span(m.at - o.out) }) : o.live ? ago(k.now - m.at) : say("chart.span_in", { span: span(m.at - (k.began ?? k.start)) })); put(time, clock(m.at)); when.className = m.hole ? "old" : "";
+  const [when, time] = cells.time; put(when, m.hole ? say("not_heard") : m.ahead ? say("chart.later", { span: span(m.at - k.now) }) : out && (st.kind === "rest" || !o.live) ? say("chart.span_out", { span: span(m.at - o.out) }) : o.live ? (st.fit > 2 && k.now - m.at >= 60 ? span : ago)(k.now - m.at) : say("chart.span_in", { span: span(m.at - (k.began ?? k.start)) })); put(time, clock(m.at)); when.className = m.hole ? "old" : "";
   const [a, b] = cells.middle; put(a, say(m.ahead ? "chart.expects.short" : "middle")); put(b, degrees(heart, m.ahead ? 0 : 1));
   const [c, d] = cells.air; put(c, say("air")); put(d, degrees(row?.[1]));
   const [e, f] = cells.rate; put(e, say(since ? "chart.since_out" : "in_10")); put(f, more(!row ? null : since ? (known(heart) ? heart - k.rest.pulled : null) : rate(k.rows, k.spot, m.at), 1));
@@ -594,7 +603,7 @@ function words(st) {
   const { k, o } = st, m = st.read, f = ahead(st); let text = "";
   if (m?.mark) text = k.began && m.mark.at > k.began + 30 && m.mark.kind !== "top" ? say("chart.mark_in", { mark: markWords(m.mark), clock: clock(m.mark.at), span: span(m.mark.at - k.began) }) : `${markWords(m.mark)}, ${clock(m.mark.at)}`;
   else if (m) { const said = (o.said ?? []).findLast((s) => s[0] <= m.at + 60), near = k.marks.find((q) => Math.abs(q.at - m.at) < 45); text = m.hole ? say("chart.not_here") : m.ahead ? (f && m.at >= f.early ? say("chart.goal_when", { goal: aim(o.goal), when: between(f.early, f.late) }) : say("chart.within", { low: degrees(m.ahead[1]), high: degrees(m.ahead[2]) })) : near ? markWords(near) : said && !o.out && said[1] > m.at ? say("chart.then", { clock: clock(said[1]) }) : ""; const old = k.past && st.kind !== "rest" && st.kind !== "inside" ? then(k.past, m.at) : null; if (old != null) text += `${text ? `${text.endsWith(".") ? "" : "."} ` : ""}${say("chart.last_here", { degrees: degrees(old) })}`; }
-  else if (silent(st)) text = say(o.docked ? "chart.docked" : "chart.quiet", { clock: clock(k.last) });
+  else if (o.docked || silent(st)) text = say(o.docked ? "chart.docked" : "chart.quiet", { clock: clock(k.last) });
   else if (st.kind === "inside") { const e = edge(k.rows, k.spot, { out: o.out }); text = e ? say(e.more < 0 ? "chart.cooler" : "chart.hotter", { n: e.sensor + 1, by: amount(Math.abs(e.more)) }) : ""; }
   else if (o.out && k.rest) { const r = k.rest; text = [say("chart.came", { degrees: degrees(r.pulled), clock: clock(o.out) }), r.state === "rising" && o.live ? say("chart.rising_still") : r.rise > 0.4 ? say(r.heardAll ? "chart.highest" : "chart.highest_heard", { degrees: degrees(r.highest), clock: clock(r.at) }) : ""].filter(Boolean).join(" "); }
   else if (f) { const g = agree({ forecast: f, said: o.said }); text = `${say("chart.goal_when", { goal: aim(o.goal), when: between(f.early, f.late) })}.${g && g.word !== "steady" ? ` ${say("chart.moved", { now: brief(g.now), span: span(k.now - g.then), was: brief(g.was) })}` : ""}`; }

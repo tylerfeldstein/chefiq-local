@@ -13,12 +13,12 @@ pictures show a phone. On a tablet the curves stand beside the food, and the res
 
    <img src="images/cook/idle.webp" width="320" alt="The page with nothing in use. Put a probe in the food, it shows up here by itself. Below are Probe 1 and Probe 2, and three cooks from before: beef roast, salmon and chicken.">
 
-2. **Say what it is.** Tap the picture of your food:
+2. **Choose the product.** Tap the picture of your food under **What are you cooking?**:
 
-   <img src="images/cook/what.webp" width="320" alt="Probe 1 is at 48 degrees after 39 minutes. Below stands What is it, with pictures of 13 foods from beef roast to bread, and Something else.">
+   <img src="images/cook/what.webp" width="320" alt="Probe 1 is at 48 degrees after 39 minutes. Below stands What are you cooking, with the button Quick cook and pictures of 13 products from beef roast to bread.">
 
    There's no hurry with this. What was measured before is kept, so the curve begins where the food went in, even if you only
-   say what it is an hour later.
+   choose an hour later. If you don't want to choose at all, take [**Quick cook**](#cook-without-a-product).
 3. **Set the target.** The sheet that opens suggests a temperature. Drag the scale, use plus and minus, or tap one of the names.
    The photo shows how the middle will look:
 
@@ -47,6 +47,16 @@ pictures show a phone. On a tablet the curves stand beside the food, and the res
    you:
 
    <img src="images/cook/finished.webp" width="320" alt="The finished roast. How was it? Under, Right or Over, a field for a note for the next time, 2 hours 4 minutes in the heat, came out at 124.5, highest 145 degrees after 40 minutes of rest.">
+
+## Cook without a product
+
+**Quick cook** starts at once and asks nothing: no product, no target and no notes. All temperatures are recorded from the moment
+the food went in, and the cook is kept with the others under **Cooked before**.
+
+<img src="images/cook/quick.webp" width="320" alt="A quick cook on Probe 1. It is at 87 degrees and rises 13 degrees per 10 minutes. Below are the four sensors, the curves, and the buttons Set target, Note and It is out.">
+
+Everything else is there if you want it later. **Set target** makes the phones ring, **Note** writes something down, and a tap on
+the name at the top gives the cook a product after all. The curve and the notes stay.
 
 If something was wrong, **Undo** is there for ten seconds after you changed something.
 
@@ -106,10 +116,15 @@ the surface:
 
 ## Notes
 
-**Note** writes down that you turned, basted or wrapped it, or anything else in up to 60 characters. It becomes a mark on the
-curve, so afterwards you can see what it did. You can take a note away again with the cross next to it.
+You never have to write one. If you like, **Note** writes down that you turned, basted or wrapped it, that it was **Off the
+heat** and **Back on the heat**, or that you changed the heat. Anything else goes in the field below, in up to 60 characters. Each
+becomes a mark on the curve, so afterwards you can see what it did.
 
-<img src="images/cook/note.webp" width="320" alt="The sheet Note with the buttons Turned, Basted and Wrapped, a field for something else, and two notes so far with a cross next to each.">
+**Off the heat** is for a break, such as opening the smoker or carrying the pan away for a moment. The cook just goes on. When it's
+done, use **It is out** instead, because then the rest begins.
+You can take a note away again with the cross next to it.
+
+<img src="images/cook/note.webp" width="320" alt="The sheet Note with the buttons Turned, Basted, Wrapped, Off the heat, Back on the heat and Heat changed, a field for something else, and two notes so far with a cross next to each.">
 
 ## Several at once
 

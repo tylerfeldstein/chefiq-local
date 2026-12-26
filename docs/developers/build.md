@@ -38,6 +38,21 @@ The address decides what you see, and the head of [`dev/preview.py`](../../dev/p
 | `tests/inside/run.sh` | The integration inside Home Assistant's own container, without a network | Docker |
 | `tests/end-to-end/run.sh` | A whole Home Assistant with simulated thermometers and phones, and a browser that presses the buttons. Two of its files run side by side, so all of it takes about 8 minutes; a name behind it, such as `cooking`, runs one part. | Docker, Node.js, Chrome |
 
+## Check how it looks
+
+```bash
+node dev/audit.mjs
+```
+
+This opens every screen of the page and the card in nine window sizes, from a small phone to a desktop, in English and German,
+and scrolls through each of them. It reports text that is cut off, sticks out, lies under something or runs into other text, keys
+that overlap or are too small for a finger, colors that are hard to read, and pages that move sideways. It needs Chrome and about
+two minutes, and it should find nothing before a change goes out.
+
+With names behind it, it only looks at the screens that begin with them, as in `node dev/audit.mjs cook-read station`. With
+`--pictures=/tmp/look` it also saves each picture there, with a green frame around what it found. Go through them once after a
+larger change, because a program doesn't notice when something is merely ugly.
+
 ## Try it in a Home Assistant of its own
 
 ```bash

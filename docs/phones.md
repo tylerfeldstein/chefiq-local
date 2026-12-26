@@ -16,7 +16,7 @@ Cook by itself. Away from home, notifications arrive as well, because they take 
 1. On the page **Cook**, open **Phones** at the very bottom. An administrator has to do this.
 2. Switch on every phone that may be told:
 
-   <img src="images/phones/choose.webp" width="320" alt="Phones. Alex's iPhone and a Pixel are switched on, each with the buttons Test the alarm and Test the card.">
+   <img src="images/phones/choose.webp" width="320" alt="Phones. Alex's iPhone and a Pixel are switched on, each with the buttons Test the alarm and Test the live display.">
 
 For each cook you can then still say which of them ring, in the sheet with the [target](cooking.md#follow-a-roast). The phone of
 whoever sets the target is marked already.
@@ -45,7 +45,7 @@ Home Assistant only learns that the message went out, and not whether anybody he
 
 The alarm uses the volume of the alarm clock and not the one for ringing, so turn that one up.
 
-## Test the card on the lock screen
+## Test the live display on the lock screen
 
 While food cooks, each chosen phone shows a card with the food, its temperature, the time that's left and the air around it. It
 looks about like this:
@@ -54,7 +54,7 @@ looks about like this:
 
 This is a drawing. Your phone decides about the exact look.
 
-1. Select **Test the card** and look at the lock screen. The test says **Nothing is cooking** and goes away by itself after two
+1. Select **Test the live display** and look at the lock screen. The test says **Nothing is cooking** and goes away by itself after two
    minutes.
 2. The first time, an iPhone asks whether the app may show it. Allow it.
 3. Answer the question on the page. After a **No** it lists what to check.

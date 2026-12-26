@@ -233,7 +233,7 @@
           "salmon": "Lachs",
           "fish": "Weißer Fisch",
           "bread": "Brot",
-          "other": "Etwas anderes"
+          "other": "Ohne Produkt"
         }
       },
       "stage": {
@@ -326,7 +326,7 @@
         "salmon": "Lachs",
         "fish": "Weißer Fisch",
         "bread": "Brot",
-        "other": "Etwas anderes"
+        "other": "Ohne Produkt"
       }
     },
     "note": {
@@ -334,6 +334,9 @@
         "turned": "Gewendet",
         "basted": "Begossen",
         "wrapped": "Eingepackt",
+        "off_heat": "Von der Hitze",
+        "on_heat": "Wieder auf Hitze",
+        "heat": "Hitze geändert",
         "other": "Etwas anderes"
       }
     }
@@ -349,7 +352,7 @@
         },
         "food": {
           "name": "Essen",
-          "description": "Was daran ist."
+          "description": "Was daran ist. Ohne Angabe wird ohne Produkt aufgezeichnet."
         },
         "target": {
           "name": "Ziel",

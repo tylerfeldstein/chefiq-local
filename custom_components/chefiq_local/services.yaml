@@ -9,7 +9,7 @@ start:
           max: 9
           mode: box
     food:
-      required: true
+      default: other
       example: turkey
       selector:
         select:
@@ -63,6 +63,9 @@ note:
             - turned
             - basted
             - wrapped
+            - off_heat
+            - on_heat
+            - heat
             - other
     text:
       example: Added potatoes

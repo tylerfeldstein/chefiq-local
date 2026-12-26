@@ -6,15 +6,15 @@ import { ago, ahead, clock, day, degrees, food, goal, more, signature, span, spa
 const QUIET = 180, RECENT = 600;   // seconds: silent, and as long as a thermometer without a cook counts as in use
 
 const LOOK = `
-:host { display: block; height: 100%; } ha-card { height: 100%; box-sizing: border-box; overflow: hidden; container-type: inline-size; } a { display: block; height: 100%; box-sizing: border-box; padding: 8px 0; color: var(--primary-text-color); text-decoration: none; -webkit-tap-highlight-color: transparent; border-radius: inherit; }
+:host { display: block; height: 100%; } ha-card { height: 100%; box-sizing: border-box; overflow: hidden; container-type: inline-size; } a { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; color: var(--primary-text-color); text-decoration: none; -webkit-tap-highlight-color: transparent; border-radius: inherit; }
 a:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; } @media (hover: hover) { a:hover { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); } }
-h2 { margin: 0; padding: 8px 16px 4px; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); line-height: 1.3; }
+h2 { margin: 0; padding: 16px 16px 4px; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); line-height: 1.3; }
 .badge { flex: none; width: 34px; height: 25px; border-radius: 6px 13px 13px 6px; display: grid; place-items: center; font-style: normal; font-size: 15px; font-weight: 700; line-height: 1; background: linear-gradient(#ffffff45, #fff0 45%, #0003), var(--ceramic); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-text-color) 28%, transparent); }
-.one { padding: 8px 16px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; } .one + .one { border-top: 1px solid var(--divider-color); }
+.one { padding: 8px 16px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; } .one + .one { border-top: 1px solid var(--divider-color); } .one { flex: 1 0 auto; align-content: center; } .one:first-child { padding-top: 16px; } .one:last-child { padding-bottom: 16px; }
 .name { font-size: 15px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; } .sub { font-size: 14px; line-height: 1.35; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .sub b { font-weight: 600; color: var(--primary-text-color); } .shape { flex: none; width: 15px; height: 15px; }
 .temp { font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.03em; font-feature-settings: "tnum"; } .old .temp, .idle .temp { color: var(--secondary-text-color); } .old .sub { color: var(--warning-color, #b26a00); }
 .line { grid-column: 1 / -1; height: 4px; margin-top: 9px; border-radius: 2px; background: color-mix(in srgb, var(--primary-text-color) 14%, transparent); overflow: hidden; } .line i { display: block; height: 100%; border-radius: 2px; background: var(--primary-color); transition: width .6s; }
-.reached { background: var(--error-color); color: #fff; } .reached .sub, .reached .sub b { color: #fff; } .reached .line { background: #ffffff55; } .reached .line i { background: #fff; } .none { padding: 14px 16px; color: var(--secondary-text-color); font-size: 15px; }
+.reached { background: var(--error-color); color: #fff; } .reached .sub, .reached .sub b { color: #fff; } .reached .line { background: #ffffff55; } .reached .line i { background: #fff; } .none { padding: 22px 16px; color: var(--secondary-text-color); font-size: 15px; }
 @container (max-width: 250px) { .one { column-gap: 8px; padding: 8px 12px; } .temp { font-size: 30px; } .sub { grid-column: 1 / -1; } } @media (prefers-reduced-motion: reduce) { .line i { transition: none; } }`;
 
 export async function glance(card) {

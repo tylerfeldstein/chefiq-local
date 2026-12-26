@@ -11,7 +11,8 @@ one of its files is saved, and the keys in the corner jump ahead in time. Other 
   the thermometer   sensors=1 or 3, missing=2 a sensor without a reading, quiet=6 silent for 6 minutes, docked=1, color=2f7fd6
   the house         units=C, lang=de, clock=24, notadmin=1, nobody=1 no thermometer yet (begins the first run), radio=none or off, seek=none nothing is heard,
                     hand=1 one tip gets warm, phones=none, chosen or gone, station=on, lost or unused, stations=none no base station nearby,
-                    pair=done, no_window, refused, too_weak, no_slot, cannot_pair or known, and press=4 seconds until somebody presses its button
+                    pair=done, no_window, refused, too_weak, no_slot, cannot_pair or known, and press=4 seconds until somebody presses its button,
+                    long=1 names as long as they can be
   trouble           drop=5 the connection breaks after 5 seconds and is back 15 seconds later, away=5 the same for the integration, refuse=1 every command fails
   the window        narrow=1, safe=1 the edges of an iPhone, whole=1 with them left to the page, still=1 does not load itself again, clean=1 without the keys
 
@@ -62,12 +63,14 @@ class Room:
         self.sims, self.quiet, self.away = {}, now - float(query["quiet"]) * 60 if "quiet" in query else None, False
         self.title, self.sidebar, self.version = "Cook", True, "1.0.0"
         self.station = None if query.get("station", "none") == "none" else {"name": "Oven", "use": query["station"] != "unused", "connected": query["station"] == "on"}
+        if self.station and "long" in query:
+            self.station["name"] = "The iQ Sense in the outdoor kitchen, left"
         self.phones = {"none": [], "gone": ["a", "c"], "chosen": ["a", "b"]}.get(query.get("phones", "chosen" if "nobody" not in query else ""), [])
         self.k.celsius = query.get("units") == "C"
         self.tell_kitchen()
         count = 0 if "nobody" in query else max(1, min(9, int(query.get("probes", 2 if "yellow" in query or "idle" in query else 1))))
         for n in range(1, count + 1):
-            self.k.put(key_of(PLACE % n), n, f"Probe {n}", "#" + query["color"] if "color" in query and n == 1 else COLORS[n - 1], PLACE % n)
+            self.k.put(key_of(PLACE % n), n, f"Thermometer for the big smoker, no. {n}" if "long" in query else f"Probe {n}", "#" + query["color"] if "color" in query and n == 1 else COLORS[n - 1], PLACE % n)
             facts = self.k.probes[key_of(PLACE % n)].facts
             facts.update(model="CQ60", protocol={1: "2.1.0", 3: "4.0.0"}.get(self.sensors, "5.0.0"), sensors=self.sensors, chip=88.0)
         if not count or "idle" in query:

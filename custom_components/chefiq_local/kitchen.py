@@ -33,7 +33,7 @@ HOLD = 300             # seconds that the last value stands in for a sensor that
 RESTED = 1             # °F below its highest: the heat no longer moves into the middle, so the rest has done its work
 PAST = 60              # cooks that are remembered
 UNDO = 60              # seconds in which what somebody pressed can be taken back
-MARKS = ("turned", "basted", "wrapped", "other")   # what a chef can note while it cooks
+MARKS = ("turned", "basted", "wrapped", "off_heat", "on_heat", "heat", "other")   # what a chef can note while it cooks
 
 
 class Refused(ValueError):

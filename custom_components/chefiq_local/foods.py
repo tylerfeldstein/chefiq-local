@@ -22,7 +22,7 @@ FOODS = {
     "salmon": {"name": "Salmon", "short": "Salmon", "look": "salmon", "marks": [("Soft", 115), ("Medium", 125), ("Firm", 140)], "span": (100, 155)},
     "fish": {"name": "White fish", "short": "Fish", "look": "fish", "marks": [("Tender", 130), ("Firm", 142)], "span": (110, 160)},
     "bread": {"name": "Bread", "short": "Bread", "look": "bread", "marks": [("Soft loaf", 190), ("Crusty loaf", 205)], "span": (170, 212)},
-    "other": {"name": "Something else", "short": "Probe", "look": "other", "marks": [], "span": (80, 212)},
+    "other": {"name": "Quick cook", "short": "Probe", "look": "other", "marks": [], "span": (80, 212)},
 }
 
 
