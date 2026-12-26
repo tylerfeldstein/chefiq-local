@@ -36,7 +36,8 @@ class Cooking(House):
         ready = next(e for e in self.stove.entities if e.unique_id == f"{KEY1}_ready_at")
         self.assertIsNotNone(ready.native_value)
         await self.cook_to(130, first=110, minutes=20)
-        [alarm] = await self.until(self.loud)
+        alarm, *again = await self.until(self.loud)
+        self.assertEqual([m["message"].startswith("It reached 125° ") for m in again], [True], "nobody answered for more than two minutes")
         self.assertEqual((alarm["title"], alarm["message"], alarm["data"]["url"], alarm["data"]["actions"][0]["action"]), ("Beef roast 126°", "It reached 125°.", "/cook", f"CHEFIQ_OUT_{KEY1}"))
         self.assertEqual((self.happened(), self.state("cook", platform="event").attributes["probe"]), ("reached", 1))
         self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"CHEFIQ_OUT_{KEY1}"})   # the key on the alert

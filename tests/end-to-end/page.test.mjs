@@ -1,0 +1,142 @@
+// The page and the card in a browser, as people use them: a phone of somebody who manages, a computer of somebody who does not, and a dashboard.
+import { test } from "node:test";
+import { KEY1, assert, here, houseFor, picture, until, wait, watch } from "./common.mjs";
+
+houseFor({}, { browser: true });
+const PHONE = { width: 390, height: 844, scale: 2, mobile: true };
+const simulate = (action, data, answer) => here.house.cook.action(`chefiq_simulator.${action}`, data, answer);
+const key = (does, on) => ({ selector: `[data-do="${does}"]${on ? `[data-on="${on}"]` : ""}` });
+const home = async () => { if (await phone.find(key("close"))) { await phone.press({ selector: 'button[data-do="close"]' }); await wait(0.7); } while (await phone.find(key("return"))) { await phone.press(key("return")); await wait(0.7); } };
+let phone, computer, told;
+
+test("nothing was cooked yet: the page offers what is missing", async () => {
+  await here.house.take(1);
+  await simulate("set", { name: "Probe 1", tips: [45, 46, 48, 52], air: 68 });
+  told = await watch(here.house.cook);
+  phone = await here.chrome.open(here.house.cook, "/cook", PHONE);
+  await phone.see("What is it?", 30);
+  await phone.see("None chosen yet, so nothing rings");
+  computer = await here.chrome.open(here.house.guest, "/cook");
+  const text = await computer.see("What is it?", 30);
+  assert.ok(!text.includes("Reach") && text.includes("can be changed by an administrator"), "who does not manage is told who does");
+  await picture(phone, "page-first");
+});
+
+test("the second thermometer is added on the page", async () => {
+  await phone.press({ text: "Thermometers" });
+  await phone.press("Add a thermometer");
+  await phone.see("Probe 2");
+  await picture(phone, "page-add");
+  await phone.press(key("add"));
+  await until(() => told.now.probes.length === 2, 10, "the second one");
+  await home();
+});
+
+test("both phones are chosen, and one is tried", async () => {
+  await phone.press("Phones");
+  for (const name of ["iPhone", "Pixel"]) await phone.press(name);
+  await until(() => told.menu.phones.length === 2, 10, "both to be chosen");
+  await phone.press({ ...key("test", "alarm"), near: "iPhone" });
+  await phone.see("Did it ring?");
+  await until(() => here.house.messages("iPhone").some((m) => m.data?.push?.sound?.critical), 5, "the alarm");
+  await picture(phone, "page-phones");
+  await home();
+});
+
+test("a steak is put on, with a target, and the other one sees it at once", async () => {
+  await simulate("set", { name: "Probe 1", radius: 2, oven: 400 });
+  await simulate("pass", { seconds: 240 });
+  await phone.press("What is it?", { nth: 0 });   // two thermometers share the screen, the upper one is the first
+  await phone.press(key("is", "steak"));
+  await phone.see("Ring at 128°");
+  await picture(phone, "page-target");
+  for (const other = { selector: '[data-do="who"][aria-pressed="false"]' }; await phone.find(other); await wait(0.3)) await phone.press(other);   // the own one is chosen already
+  await phone.press(key("set"));
+  await until(() => told.cook(KEY1)?.alert === 128, 5, "the target");
+  assert.deepEqual(told.cook(KEY1).phones.length, 2, "both ring");
+  await computer.see("Steak"); await computer.see("128°");
+  await computer.press({ text: "Undo" }, { seconds: 2 }).then(() => assert.fail("only who pressed can take it back"), () => {});
+});
+
+test("the target is reached, it is taken out, rests, and is finished", async () => {
+  for (let i = 0; i < 30 && told.cook(KEY1).stage !== "reached"; i++) await simulate("pass", { seconds: 120 });
+  await phone.see("Take it out"); await computer.see("Take it out");
+  await picture(phone, "page-reached"); await picture(computer, "page-reached-computer");
+  await computer.press("It is out");
+  await phone.see("since out");
+  await simulate("set", { name: "Probe 1", radius: 2, oven: 400, into: 1300, out: 1300 });
+  await simulate("pass", { seconds: 420 });
+  await phone.see("Resting"); await picture(phone, "page-resting");
+  await phone.press("Finish");
+  await until(() => told.past?.past.length === 1, 5, "it to be kept");
+  await phone.press("Right");
+  await until(() => told.past.past[0].verdict === "right", 5, "the verdict");
+  await picture(phone, "page-finished");
+});
+
+test("a thermometer is renamed and removed on the page", async () => {
+  await home();
+  await phone.press({ text: "Thermometers" });
+  await phone.press("Probe 2");
+  await phone.see("Remove this thermometer");
+  await picture(phone, "page-thermometer");
+  await phone.press("Remove this thermometer");
+  await phone.see("Remove Probe 2?");
+  await phone.press("Remove");
+  await until(() => told.now.probes.length === 1, 5, "it to go");
+});
+
+test("a base station is paired on the page", async () => {
+  await home();
+  await phone.press({ text: "Thermometers" });
+  await phone.press("Pair a base station");
+  await phone.press("Pair");
+  await phone.see("Press the power button of the base station twice"); await picture(phone, "page-station");
+  await simulate("station", { press: true });
+  await phone.see("is paired", 30);
+  await until(() => told.now.stations[0]?.connected, 40, "the connection");
+});
+
+test("Home Assistant starts again while the page is open", async () => {
+  await home(); await phone.see("Cooked before");
+  await here.house.stop();
+  await phone.see("No connection", 20);
+  await here.house.start();
+  await until(async () => { const text = await phone.text(); return !text.includes("No connection") && text.includes("Heard just now"); }, 60, "the page to come back by itself");
+  await picture(phone, "page-back");
+});
+
+test("in German, with °C and the clock of 24 hours", async () => {
+  const { cook } = here.house;
+  told = await watch(cook);   // the old line ended with the restart
+  await cook.do("config/core/update", { unit_system: "metric" });
+  await cook.do("frontend/set_user_data", { key: "language", value: { language: "de", number_format: "language", time_format: "language", date_format: "language", time_zone: "local", first_weekday: "language" } });
+  await phone.go("/cook");
+  const text = await phone.see("Schon gegart", 20);
+  assert.ok(!/Thermometers|Cooked|Phones/.test(text), text);
+  await until(() => told.menu?.units === "C", 10, "°C");
+  const out = Math.round((told.past.past[0].pulled - 32) / 1.8);
+  await phone.see(`Heraus mit ${out}°`);
+  await picture(phone, "page-german");
+});
+
+test("the card on a dashboard", async () => {
+  const { cook } = here.house;
+  await cook.do("lovelace/dashboards/create", { url_path: "kitchen-wall", title: "Kitchen wall", mode: "storage", show_in_sidebar: true, require_admin: false });
+  await cook.do("lovelace/config/save", { url_path: "kitchen-wall", config: { views: [{ title: "Home", cards: [{ type: "custom:chefiq-card" }, { type: "custom:chefiq-card", title: "Kitchen", probes: [1] }] }] } });
+  await cook.do("chefiq_local/start", { probe: KEY1, food: "ham", alert: 140 });
+  await computer.go("/kitchen-wall/0");
+  await computer.see("Kitchen", 30); await computer.see("Ham");
+  await picture(computer, "card");
+  await computer.press("Ham");
+  await until(async () => (await computer.run("location.pathname")) === "/cook", 10, "a tap to open the page");
+});
+
+test("nothing went wrong in the browsers, and they asked nobody outside", async () => {
+  const usual = /api\/brands|WebSocket connection to|Failed to load resource/;   // Home Assistant's own, and its restart
+  for (const page of [phone, computer]) {
+    assert.deepEqual(page.errors.filter((e) => !usual.test(e)), []);
+    assert.deepEqual(page.outside, []);
+  }
+  await wait(0);
+});

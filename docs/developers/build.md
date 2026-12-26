@@ -36,7 +36,7 @@ The address decides what you see, and the head of [`dev/preview.py`](../../dev/p
 | `tests/unit/run.sh` | The logic of a cook, the forecast against simulated food, the packets, the texts | uv |
 | `node --test tests/unit/*.mjs` | Numbers and texts of the page | Node.js |
 | `tests/inside/run.sh` | The integration inside Home Assistant's own container, without a network | Docker |
-| `tests/end-to-end/run.sh` | A whole Home Assistant with simulated thermometers and phones, and a browser that presses the buttons. All of it takes about 15 minutes; a name behind it, such as `cooking`, runs one part. | Docker, Node.js, Chrome |
+| `tests/end-to-end/run.sh` | A whole Home Assistant with simulated thermometers and phones, and a browser that presses the buttons. Two of its files run side by side, so all of it takes about 8 minutes; a name behind it, such as `cooking`, runs one part. | Docker, Node.js, Chrome |
 
 ## Try it in a Home Assistant of its own
 

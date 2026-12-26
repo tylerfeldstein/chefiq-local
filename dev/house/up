@@ -1,0 +1,8 @@
+#!/bin/sh
+# A Home Assistant of its own with pretended thermometers and phones, new each time: http://127.0.0.1:8129. Needs Docker and Node 24.
+#   dev/house/up                    in English with °F, Cook not installed yet: "found" waits in Settings
+#   dev/house/up --german --celsius
+#   dev/house/up --taken            the two thermometers and both phones are added already
+#   dev/house/up --cooking          and a roast and a steak are on them, with three cooks from before
+# The names and passwords are in house.json in its folder, which is printed at the end. dev/house/down removes everything.
+exec node "$(dirname "$0")/house.mjs" up "$@"

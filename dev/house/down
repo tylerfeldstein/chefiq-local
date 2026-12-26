@@ -1,0 +1,3 @@
+#!/bin/sh
+# Removes the house: its containers, its network and its folder.
+exec node "$(dirname "$0")/house.mjs" down

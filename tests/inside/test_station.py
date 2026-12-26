@@ -269,6 +269,7 @@ class Stations(House):
             self.assertEqual((self.base.on, self.now()["connected"], changes), (True, True, []))
             self.assertGreaterEqual(self.base.tries, 5)
             # In its dock: now it may go, and it is not kept from it
+            await self.until(lambda: self.base.link and self.base.link.told)   # not between two connections
             tries = self.base.tries
             self.report(docked=True)
             await self.until(lambda: not self.base.on)
