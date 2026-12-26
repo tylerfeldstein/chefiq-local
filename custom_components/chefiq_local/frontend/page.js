@@ -140,7 +140,8 @@ class ChefiqPage extends manage(HTMLElement) {
 
   food(id) { return this.foods.find((f) => f.id === id) ?? { id, name: t("food.other"), short: t("short.other"), look: "other", marks: [], span: [80, 212] }; }
   get warm() { const now = this.time(); return (this.probes ?? []).filter((p) => this.cooks[p.key] || (p.heard && p.core != null && now - p.heard < 600)).sort((a, b) => a.number - b.number); }
-  get active() { return this.warm.filter((p) => !this.done(p)); }
+  // A cold one that went silent with nothing on it was put away, and that is no trouble
+  get active() { return this.warm.filter((p) => !this.done(p) && (this.cooks[p.key] || !this.quiet(p) || p.core > 90 || p.air > 100)); }
   // The cook that was finished on this probe, while nothing else is on it. New is what it reads after a silence, what is cold, and what is in the heat and much cooler than that food was
   done(p) {
     const c = this.cooks[p.key] ? null : this.past.find((x) => x.probe === p.key); if (!c) return null;
@@ -407,6 +408,7 @@ class ChefiqPage extends manage(HTMLElement) {
     const c = this.warm.includes(p) && this.done(p), says = c && p.core > 90 ? t("finished_reads", { food: food(this.food(c.food)), degrees: degrees(p.core) }) : p.docked ? t("stage.docked") : p.heard ? (this.age(p) < 60 ? t("heard_now") : t("last_heard", { when: this.since(p.heard) })) : t("never_heard");
     return `<li data-k="${p.key}">${badge(p)}<span><b>${esc(p.name)}</b><span>${says}</span></span>${c ? `<button class="key" data-do="what" data-id="${p.key}">${t("new_food")}</button>` : p.battery == null ? "" : `<span class="side ${p.battery <= 20 ? "low" : ""}">${t("battery.at", { n: percent(p.battery) })}</span>`}</li>`;
   }
+  stowed(p) { return p.dock_seen ? t("docked_at", { when: this.since(p.dock_seen) }) : t("stage.docked"); }
   since(at) { const s = this.time() - at; return s < 86400 ? ago(s) : day(at); }
   dishes(p, chosen) {
     const often = (f) => this.past.filter((c) => c.food === f.id).length;   // what is cooked here comes first

@@ -8,7 +8,7 @@ one of its files is saved, and the keys in the corner jump ahead in time. Other 
 
   what is cooking   at=60 minutes in, food=salmon, oven=225 (°F), alert=125 (°F), cook=0 hot but nobody said what it is, out=5 minutes since it came out, later=20 minutes
                     ahead, marks=1 notes of the chef, past=1 earlier cooks, probes=4 so many thermometers with food (1 to 9), idle=1 nothing in use
-  the thermometer   sensors=1 or 3, missing=2 a sensor without a reading, quiet=6 silent for 6 minutes, docked=1, color=2f7fd6
+  the thermometer   sensors=1 or 3, missing=2 a sensor without a reading, quiet=6 silent for 6 minutes, docked=1 the first in its dock, docked=all put away hours ago, color=2f7fd6
   the house         units=C, lang=de, clock=24, notadmin=1, nobody=1 no thermometer yet (begins the first run), radio=none or off, seek=none nothing is heard,
                     hand=1 one tip gets warm, phones=none, chosen or gone, station=on, lost or unused, stations=none no base station nearby,
                     pair=done, no_window, refused, too_weak, no_slot, cannot_pair or known, and press=4 seconds until somebody presses its button,
@@ -200,10 +200,12 @@ class Room:
         view, linked = self.k.view(now), self.station and self.station["use"] and self.station["connected"]
         for i, p in enumerate(view["probes"]):
             there = not p["quiet"]
-            p["docked"] = i == 0 if "docked" in self.query else None if not there else False
+            p["docked"] = i == 0 or self.query["docked"] == "all" if "docked" in self.query else None if not there else False
             p["reach"] = [] if not there or p["docked"] else [*([{"name": self.station["name"], "signal": -48 - 6 * i, "age": 2, "kind": "station"}] if linked else []), {"name": "Kitchen", "signal": -72 - 5 * i, "age": 3, "kind": "proxy"}, *([{"name": "Home Assistant", "signal": -91, "age": 6, "kind": "adapter"}] if i == 0 else [])]
             if p["reach"]:
                 p.update(via=p["reach"][0]["name"], signal=p["reach"][0]["signal"])
+            if self.query.get("docked") == "all":
+                p["dock_seen"] = now - 9000
             if p["docked"]:
                 p.update(battery=100, via=self.station["name"] if linked else None)
             if self.admin:

@@ -197,6 +197,9 @@ class Stove:
         self.seekers_soon()
         if voice.dock:   # it is charging and measures nothing
             probe.battery = probe.battery if packet.battery is None else packet.battery
+            new, probe.in_dock = not probe.in_dock, now
+            if new:
+                self.store.soon(self.kitchen, now=True)
             return
         source, signal = voice.best(now)
         if packet.kind == TEMPERATURES:
@@ -207,7 +210,8 @@ class Stove:
 
     @callback
     def look_into_docks(self):
-        """Only a base station can say that a probe lies in its dock, and only while it is connected. One that is heard is out."""
+        """Only a base station can say that a probe lies in its dock, and it goes off by itself when all of them do. So what it said last holds until
+        the probe is heard. Not with a cook on it: that one must be missed when nobody hears it any more."""
         now = time.time()
         for probe in self.kitchen.probes.values():
             voice = self.radio.voices.get(probe.address)
@@ -215,6 +219,8 @@ class Stove:
                 probe.docked = voice.dock in self.radio.relays and self.radio.relays[voice.dock].connected or None
             else:
                 probe.docked = None if probe.quiet(now) else False
+            if probe.docked is None and probe.in_dock and probe.key not in self.kitchen.cooks:
+                probe.docked = True
 
     # ---- the base stations ----
 

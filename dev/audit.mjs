@@ -10,7 +10,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chrome, preview } from "./chrome.mjs";
 
-const SIZES = { small: [320, 568], phone: [390, 844], large: [440, 956], lying: [844, 390], split: [664, 900], tablet: [744, 1133], half: [956, 1148], wide: [1180, 820], desk: [1600, 950] };
+const SIZES = { small: [320, 568], phone: [390, 844], large: [440, 956], lying: [844, 390], beside: [588, 390], split: [664, 900], tablet: [744, 1133], half: [956, 1148], wide: [1180, 820], desk: [1600, 950] };
+// What the clock, the bar at the bottom and the rounded sides of the device take, as the app of Home Assistant says it: [top, bottom, left and right]
+const EDGES = { small: [20, 0, 0], phone: [47, 34, 0], large: [62, 34, 0], lying: [0, 21, 59], beside: [0, 21, 59], split: [32, 20, 0], tablet: [32, 20, 0], half: [32, 20, 0], wide: [32, 20, 0], desk: [0, 0, 0] };
 const LANGUAGES = { en: "", de: "&lang=de&units=C&clock=24" };
 const ROAST = "at=100&oven=225&alert=125&past=1", SHEET = "css:[data-do=probe]";
 // How somebody reads the curve: the mouse goes over it, or a finger rests on it
@@ -41,6 +43,7 @@ const SCREENS = [
   ["cook-quiet", `/cook?${ROAST}&quiet=6`],
   ["cook-docked", `/cook?${ROAST}&docked=1&station=on`],
   ["cook-idle", `/cook?idle=1&past=1`],
+  ["cook-put-away", `/cook?idle=1&probes=2&docked=all&station=lost&long=1`],
   ["cook-guest", `/cook?${ROAST}&notadmin=1`],
   ["cook-target", `/cook?${ROAST}`, `await press("css:[data-do=aim], [data-do=target]");`],
   ["cook-note", `/cook?${ROAST}&marks=1`, `await press("css:[data-do=note]");`],
@@ -61,10 +64,12 @@ const SCREENS = [
   ["station-press", `/cook/station?idle=1&press=60`, `await press("css:[data-do=pair]"); await wait(600);`],
   ["station-failed", `/cook/station?idle=1&press=1&pair=no_window`, `await press("css:[data-do=pair]"); await until(() => find("css:[data-k=failed]"));`],
   ["station-change", `/cook/thermometers?at=30&oven=225&alert=125&probes=2&station=on&long=1`, `await press("css:[data-do=base]");`],
+  ["station-off", `/cook/thermometers?idle=1&probes=2&docked=all&station=lost&long=1`],
   ["station-lost", `/cook/thermometers?at=30&oven=225&alert=125&station=lost`, `await press("css:[data-do=base]");`],
   ["phones", `/cook/phones?idle=1`, "await wait(500);"],
   ["phones-gone", `/cook/phones?idle=1&phones=gone`, "await wait(500);"],
   ["reach", `/cook/reach?at=30&oven=225&alert=125&probes=2&station=on`, "await wait(500);"],
+  ["reach-off", `/cook/reach?idle=1&probes=2&docked=all&station=lost`, "await wait(500);"],
   ["reach-long", `/cook/reach?at=30&oven=225&alert=125&probes=2&station=on&long=1`, "await wait(500);"],
   ["reach-near", `/cook/reach?at=30&oven=225&alert=125&probes=2`, "await wait(500);"],
   ["settings", `/cook/settings?idle=1`],
@@ -130,6 +135,14 @@ function look() {
       if (over) { report("covered", e, text, box, named(over)); break; }
     }
   }
+  // The edges of the device: nothing below its clock or its rounded sides, and no gap below the clock either
+  const edge = document.querySelector(".safe"), room = (name) => parseFloat(edge && getComputedStyle(edge).getPropertyValue(`--safe-area-${name}`)) || 0, above = room("inset-top"), beside = room("content-inset-left");
+  const first = inside.filter((e) => e.matches("button, a, h1") && seen(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.bottom > 0).sort((a, b) => a.top - b.top)[0];
+  if (edge) for (const l of lines) {   // only what is not scrolled away
+    let { left, right, top, bottom } = l.box; for (const x of chain(l.e)) if (scrolls(x, "Y") || scrolls(x, "X")) { const r = x.getBoundingClientRect(); left = Math.max(left, r.left); right = Math.min(right, r.right); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); }
+    if (right - left > 1 && bottom - top > 1 && (top < above - 1 || left < beside - 1 || right > W - beside + 1)) report("on the edge of the device", l.e, l.text, l.box);
+  }
+  if (edge && !open && first && first.top > above + 40 && !all.some((e) => e.scrollTop > 0)) report("empty at the top", edge, "", { left: 0, top: above, right: W, bottom: first.top }, `${Math.round(first.top - above)} px`);
   // Two texts on one place
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
     const a = lines[i], b = lines[j]; if (a.layer !== b.layer || a.e === b.e) continue;
@@ -178,12 +191,13 @@ try {
 } finally { await browser.close(); at.close(); }
 
 async function audit(name, path, once, again, language) {
-  const page = await browser.open(`${at.url}${path}${LANGUAGES[language]}&still=1&clean=1`, { width: 390, height: 844, scale: 1 });
+  const page = await browser.open(`${at.url}${path}${LANGUAGES[language]}&whole=1&safe=1&still=1&clean=1`, { width: 390, height: 844, scale: 1 });
   try {
     if (once) await page.run(once);
     for (const [size, [width, height]] of Object.entries(SIZES)) {
       await page.tell("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-      await page.run(`await wait(320); ${SCROLLER} if (box) box.scrollTop = 0; await wait(60);`);
+      const [above, below, beside] = EDGES[size];
+      await page.run(`const edge = document.querySelector(".safe"); if (edge) for (const [name, px] of Object.entries({ "inset-top": ${above}, "inset-bottom": ${below}, "inset-left": ${beside}, "inset-right": ${beside}, "content-inset-left": ${beside}, "content-inset-right": ${beside} })) edge.style.setProperty("--safe-area-" + name, px + "px"); await wait(320); ${SCROLLER} if (box) box.scrollTop = 0; await wait(60);`);
       for (let step = 0; step < 12; step++) {
         if (again) await page.run(again);
         const found = await page.run(`return (${look})();`); looks++;

@@ -4,6 +4,7 @@ connects to a pretended one through a pretended proxy (chefiq_simulator/station.
 import asyncio
 import json
 import logging
+import time
 from unittest import mock
 
 from house import DOMAIN, KEY1, KEY2, ONE, STATION, THREE, TWO, House, main, packets, probes, receive
@@ -215,6 +216,41 @@ class Stations(House):
         await self.until(self.lost)
         await self.say()
         self.assertIs(self.probe()["docked"], False)
+
+    async def test_put_away_and_switched_off(self):
+        """After the cook: the probe charges, and the base station goes off. Nothing is wrong then, also after a restart."""
+        await self.taken(ONE)
+        page = self.browser()
+        await self.paired()
+        self.report(tips=(90, 90, 90, 90), air=90, battery=41, docked=True)
+        self.base.switch(False)
+        await self.until(lambda: not self.now()["connected"])
+        self.later += 3600
+        self.stove.tick()
+        self.stove.changed()
+        self.assertEqual((self.probe()["docked"], self.probe()["battery"], self.state("battery").state, self.lost()), (True, 41, "41", []))
+        self.assertAlmostEqual(self.probe()["dock_seen"], time.time() - 3600, delta=60)
+        kitchen, saved = self.stove.kitchen, json.loads(json.dumps(self.stove.kitchen.dump()))
+        self.stove.radio.voices.clear()   # a new start knows only what was saved
+        kitchen.probes[KEY1].docked = kitchen.probes[KEY1].in_dock = None
+        self.assertIsNone(self.probe()["docked"])
+        kitchen.load(saved, time.time())
+        self.assertIs(self.probe()["docked"], True)
+        # With food on it this is no knowledge any more: it is missed
+        phone = await self.phone()
+        await page.do("phones/choose", keys=[phone])
+        await page.do("start", probe=KEY1, food="ham", alert=140, phones=[phone])
+        self.assertIsNone(self.probe()["docked"])
+        self.later += 700
+        self.stove.tick()
+        await self.until(self.lost)
+        await page.do("end", probe=KEY1)
+        self.assertIs(self.probe()["docked"], True)
+        await self.say()
+        self.assertEqual((self.probe()["docked"], self.probe()["dock_seen"]), (False, None))
+        self.later += 3600
+        self.assertIsNone(self.probe()["docked"])   # it came out, so nobody knows where it went
+        self.assertEqual(self.complaints(), [])
 
     async def test_strangers_are_offered(self):
         await self.taken(ONE)

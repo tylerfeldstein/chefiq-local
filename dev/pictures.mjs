@@ -33,6 +33,7 @@ const PICTURES = [
   ["cook/far", `/cook?at=100&${ROAST}&probes=2`, { width: 844, height: 390, scale: 2 }, `await press("Large numbers");`],
   ["cook/idle", `/cook?idle=1&past=1`, PHONE],
   ["cook/quiet", `/cook?at=100&${ROAST}&quiet=6`, PHONE],
+  ["cook/put-away", `/cook?idle=1&probes=2&docked=all&station=lost`, PHONE],
   ["cook/docked", `/cook?at=100&${ROAST}&docked=1&station=on`, PHONE],
   ["cook/german", `/cook?at=100&${ROAST}&units=C&lang=de&clock=24`, PHONE],
   ["start/receiver", `/cook?nobody=1`, TALL(530)],

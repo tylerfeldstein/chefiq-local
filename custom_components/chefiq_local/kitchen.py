@@ -85,10 +85,11 @@ class Probe:
         self.battery = self.signal = self.via = None
         self._began = None, None   # (what it was asked about, the answer) of began()
         self.docked = None     # whether it lies in its dock, None if nobody knows
+        self.in_dock = None    # when a base station last said that it does. None once it was heard since then
 
     def hear(self, now, air, tips, battery=None, signal=None, via=None):
         """True when this is a new reading that is kept."""
-        self.heard, self.signal, self.via = now, signal, via
+        self.heard, self.signal, self.via, self.in_dock = now, signal, via, None
         self.battery = self.battery if battery is None else battery
         if air is None and not any(t is not None for t in tips):
             return False
@@ -516,7 +517,7 @@ class Kitchen:
         probes = []
         for p in self.probes.values():
             row = p.last()
-            probes.append({"key": p.key, "number": p.number, "name": p.name, "color": p.color, **p.facts, "heard": round(p.heard) or None, "quiet": p.quiet(now), "docked": p.docked, "battery": p.battery,
+            probes.append({"key": p.key, "number": p.number, "name": p.name, "color": p.color, **p.facts, "heard": round(p.heard) or None, "quiet": p.quiet(now), "docked": p.docked, "dock_seen": p.docked and p.in_dock and now - p.in_dock > QUIET and round(p.in_dock) or None, "battery": p.battery,
                            "signal": p.signal, "via": p.via, "air": row and row[1], "tips": row[2:6] if row else [None] * 4, "core": self.core(p), "middle": self.middle(p), "rate": self.rate(p), "began": p.began(), "seen": p.seen()})
         cooks = {}
         for key, c in self.cooks.items():
@@ -534,7 +535,7 @@ class Kitchen:
     # ---- over a restart ----
 
     def dump(self):
-        return {"probes": {p.key: {"trail": p.trail, "heard": p.heard, "battery": p.battery, "facts": p.facts, "since": p.since} for p in self.probes.values()},
+        return {"probes": {p.key: {"trail": p.trail, "heard": p.heard, "battery": p.battery, "facts": p.facts, "since": p.since, "in_dock": p.in_dock} for p in self.probes.values()},
                 "cooks": self.cooks, "past": self.past}
 
     def load(self, data, now):
@@ -545,7 +546,7 @@ class Kitchen:
                 for row in saved["trail"]:
                     if len(row) != 6 or not all(v is None or isinstance(v, (int, float)) for v in row) or row[0] is None:
                         raise ValueError("A reading is not one")
-                probes[key] = saved["trail"], float(saved["heard"]), saved["battery"], FACTS | saved.get("facts", {}), float(saved.get("since", 0))
+                probes[key] = saved["trail"], float(saved["heard"]), saved["battery"], FACTS | saved.get("facts", {}), float(saved.get("since", 0)), saved.get("in_dock") and float(saved["in_dock"])
         for key, cook in data["cooks"].items():
             if key in self.probes and cook["food"] in FOODS:
                 cooks[key] = deepcopy(BLANK) | cook
@@ -555,9 +556,9 @@ class Kitchen:
             if cook["food"] in FOODS:
                 float(cook["began"]), float(cook["ended"]), cook["id"], len(cook["curve"])
                 past.append({"number": None, "name": None, "color": None, "cut": False, "seen": True} | cook)
-        for key, (trail, heard, battery, facts, since) in probes.items():
+        for key, (trail, heard, battery, facts, since, in_dock) in probes.items():
             probe = self.probes[key]
-            probe.trail, probe.heard, probe.battery, probe.facts, probe.since = trail, heard, battery, facts, since
+            probe.trail, probe.heard, probe.battery, probe.facts, probe.since, probe.in_dock = trail, heard, battery, facts, since, in_dock
         self.cooks, self.past = cooks, past
         newest = max((p.heard for p in self.probes.values()), default=0)
         if newest > now + 60:   # the clock is behind, as on a small computer that has just started
@@ -570,7 +571,7 @@ class Kitchen:
         def moved(moment):
             return moment and moment + by
         for probe in self.probes.values():
-            probe.heard, probe.since = moved(probe.heard), moved(probe.since)
+            probe.heard, probe.since, probe.in_dock = moved(probe.heard), moved(probe.since), moved(probe.in_dock)
             for row in probe.trail:
                 row[0] = round(row[0] + by)
         for cook in self.cooks.values():
