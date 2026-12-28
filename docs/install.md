@@ -59,10 +59,10 @@ This does the same without the Marketplace and without a GitHub account. You the
    the dock.
 2. Open **Settings > Devices & services**. After a few seconds the thermometer is there as something new:
 
-   <img src="images/house/discovered.webp" width="720" alt="Settings, Devices and services. Under Discovered each of two thermometers appears twice: as CQ60 of Chef iQ, and with a picture of a yellow probe as Probe 1 and Probe 2 of Chef iQ (local). Each has a button Add.">
+   <img src="images/house/discovered.webp" width="720" alt="Settings, Devices and services. Under Discovered each of two thermometers appears twice: as CQ60 of Chef iQ, and with a picture of two probes as Probe 1 and Probe 2 of Chef iQ (local). Each has a button Add.">
 
    You see it twice, because Home Assistant has an integration for these thermometers of its own, called **Chef iQ**. That one
-   shows the bare temperatures. The one you want here says **Chef iQ (local)** and has the yellow probe. You can use both at the
+   shows the bare temperatures. The one you want here says **Chef iQ (local)** and has the two probes. You can use both at the
    same time, or select **Ignore** on the other.
 
    If it doesn't come, select this button, or **Add integration** and search for **Chef iQ (local)**. You get the same result,

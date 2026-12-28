@@ -1,11 +1,10 @@
-// Takes the still pictures of the guides from the preview (dev/preview.py), so with simulated food, and makes the icon of the integration from the
-// photograph of the probe:
+// Takes the still pictures of the guides from the preview (dev/preview.py), so with simulated food:
 //
 //     node dev/pictures.mjs                 all of them
 //     node dev/pictures.mjs station card    those whose names begin like this
 //
 // Needs Node 24, uv, Google Chrome (CHROME=/path/to/chrome for another place), and cwebp (brew install webp, apt install webp).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ROOT, chrome, preview, webp } from "./chrome.mjs";
 
@@ -77,7 +76,6 @@ const wants = process.argv.slice(2), chosen = PICTURES.filter(([name]) => !wants
   const slow = setTimeout(() => { console.error("gave up after five minutes"); process.exit(1); }, 300_000), at = await preview(), browser = await chrome();
   try {
     const waiting = [...chosen], failed = [];
-    if (!wants.length || wants.includes("icon")) await icon(browser, at.url);
     const work = async () => { for (let one; (one = waiting.shift());) await take(browser, at.url, ...one).catch((error) => failed.push(`${one[0]}: ${error.message}`)); };
     await Promise.all(Array.from({ length: 5 }, work));
     if (failed.length) { console.error(failed.join("\n")); process.exitCode = 1; }
@@ -94,26 +92,5 @@ async function take(browser, url, name, path, size, before = "", what = "") {
     const file = join(OUT, `${name}.webp`);
     mkdirSync(dirname(file), { recursive: true });
     console.log(`${name}.webp  ${webp(await page.see(clip ?? undefined), file, size === WIDE ? 80 : 84)} KB`);
-  } finally { await page.close(); }
-}
-
-// The probe on nothing, as Home Assistant shows it beside the name of the integration. In frontend/img its photograph is cut out already. A part of the
-// needle is left out, or nobody would see in a list what it is.
-async function icon(browser, url) {
-  const folder = join(ROOT, "custom_components/chefiq_local/brand"), page = await browser.open(`${url}/card?idle=1&still=1&clean=1`);
-  mkdirSync(folder, { recursive: true });
-  try {
-    for (const [file, size] of [["icon.png", 256], ["icon@2x.png", 512]]) {
-      const data = await page.run(`const from = new Image(); from.src = "/files/img/yellow.webp"; await from.decode();
-        const to = Object.assign(document.createElement("canvas"), { width: ${size}, height: ${size} }), g = to.getContext("2d");
-        const HIGH = 83, TIP = 130, HANDLE = 585, LONG = from.width - (HANDLE - TIP), LEAN = Math.atan2(38, 830), most = LONG * Math.SQRT1_2 + 60 * Math.SQRT1_2;
-        g.imageSmoothingQuality = "high"; g.translate(${size} / 2, ${size} / 2); g.scale(${size} * 0.97 / most, ${size} * 0.97 / most); g.rotate(LEAN - Math.PI / 4);
-        const gone = HANDLE - TIP, middle = [LONG / 2, 71 - LONG / 2 * 38 / 830];
-        g.translate(-middle[0], -middle[1]);
-        g.drawImage(from, HANDLE, 0, from.width - HANDLE, HIGH, TIP, gone * 38 / 830, from.width - HANDLE, HIGH); g.drawImage(from, 0, 0, TIP + 1, HIGH, 0, 0, TIP + 1, HIGH);
-        return to.toDataURL("image/png").split(",")[1];`);
-      writeFileSync(join(folder, file), Buffer.from(data, "base64"));
-      console.log(`brand/${file}  ${Math.round(data.length * 0.75 / 1024)} KB`);
-    }
   } finally { await page.close(); }
 }

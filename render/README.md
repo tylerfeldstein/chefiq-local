@@ -23,7 +23,7 @@ A quick cook has no food, so none is made up for it: `food.js` draws the probe a
 - `strands.py`: meat that falls into strands when it is very hot, and the bark and the smoke ring, for brisket and shoulder.
 - `bird.py`: breast of turkey and chicken: long fibres that fan out from a far point, skin raw and roasted, herbs. `fillet.py`: fish: `Leaves` are the cones of muscle whose borders show as arches in the cut and as chevrons on top (the same function draws both), which part when cooked.
 - `bones.py`: a bone cut through by the knife (`sawn()` paints it into the maps of a cut, as `extra`), and scraped ribs that stand out of the food, for lamb and ham.
-- `foods/<look>.py`: one food each. `probes.py`: the probes. `pack.py`: the files of the page.
+- `foods/<look>.py`: one food each. `probes.py`: the probes. `pack.py`: the files of the page. `icon.py`: the icon of the integration.
 
 ## A new food
 

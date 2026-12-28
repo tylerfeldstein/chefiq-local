@@ -102,7 +102,9 @@ node dev/moving.mjs
 node dev/screenshots.mjs
 ```
 
-The first takes the still pictures of the page and the card from the preview, and makes the icon of the integration. With names
+The first takes the still pictures of the page and the card from the preview. With names
 behind it, it only takes those, as in `node dev/pictures.mjs station card`. The second records the two moving ones. The third
 starts the test house and takes the pictures inside Home Assistant, which takes about five minutes. All of them write to
 `docs/images`. They show simulated food, invented names and invented addresses, and please keep it that way.
+
+The icon of the integration is made from the two photographed probes with `uv run --with numpy --with pillow python render/icon.py`.
