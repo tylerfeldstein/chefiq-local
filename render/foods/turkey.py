@@ -10,7 +10,8 @@ TURNS = [122, 156]; SHINE = 3.6; LUMPS = .4; STILL = 160; LINE = 150
 
 cut = lambda s: breast(s, MUSCLES, SEED, SEAMS, [(12, -8), (14, 3)], .13, LOW, .11, .5, .30)
 crust = lambda x, y, z: bumps(x, y, z, SEED, LOW)
+set_ = lambda Mat: roasted(Mat, LOW, TIGHT, coat=1., meat=((.46, .30, .20), (.62, .47, .33))); YOUNG = .45
 side = lambda state, Mat: pale(Mat, LOW) if state == 'raw' else roasted(Mat, LOW, dark=-.03)
 rim = cut_skin
 late = wet = lambda x, y: juice(x, y, 61, much=.9)
-dress = lambda state, v, out, b: herbs(b, v, out) if state != 'raw' else None
+dress = lambda state, v, out, b: herbs(b, v, out)

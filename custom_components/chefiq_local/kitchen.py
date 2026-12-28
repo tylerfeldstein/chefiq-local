@@ -8,6 +8,7 @@ heard, so a cook that somebody names late still has its whole curve. Temperature
 phones are in the unit of the house.
 """
 
+from bisect import bisect_left
 from copy import deepcopy
 
 from .foods import FOODS
@@ -20,7 +21,7 @@ LOST = 600             # and after this long, somebody who cooks is told
 HOT = 95               # °F. Air above this means that the probe is in an oven or on a grill
 SOON = 600             # seconds before the alert temperature that the phones hear of it
 NEAR = 4               # or this many degrees
-RINGS = (120, 300)     # seconds after which the alarm rings again if nobody did anything: a message can get lost, and Home Assistant does not say so
+RINGS = (120, 300, 600)   # seconds after which the alarm rings again if nobody did anything: a message can get lost, and Home Assistant does not say so
 OPEN = 180             # seconds that the air has to stay cool to count as "it is out": a look into the oven is shorter
 FORGET = 8 * 3600      # a cook is over when its probe was not heard for this long
 REST = 12 * 3600       # or this long after it came out: a brisket may rest over night
@@ -33,6 +34,12 @@ HOLD = 300             # seconds that the last value stands in for a sensor that
 RESTED = 1             # °F below its highest: the heat no longer moves into the middle, so the rest has done its work
 PAST = 60              # cooks that are remembered
 UNDO = 60              # seconds in which what somebody pressed can be taken back
+SETTLED = 600          # seconds before it comes out in which the temperature for that no longer moves
+WELL_BELOW = 35        # °F that the air is below its usual height when the heat is going
+VAGUE = 4 * 3600       # seconds. When it can be ready that much earlier or later, only the earliest moment is worth saying
+GOING = 600            # seconds that it has to be down there: a look under the lid is shorter
+HOLDS = 200            # °F. Less air than this, and a slow cook gets nowhere
+MOST = 30              # °F that it comes out below what is wanted after resting, at most
 MARKS = ("turned", "basted", "wrapped", "off_heat", "on_heat", "heat", "other")   # what a chef can note while it cooks
 
 
@@ -45,7 +52,7 @@ class Refused(ValueError):
 
 
 # What a cook knows besides its product, its alert and its phones
-BLANK = {"seen": True, "stage": "cooking", "out": None, "pulled": None, "peak": None, "spot": None, "middle": None, "outside": [], "told": [], "forecast": None, "asked": 0, "above": 0, "cool": None, "bare": None,
+BLANK = {"plate": None, "rise": None, "usual": None, "low": None, "still": None, "crest": None, "seen": True, "stage": "cooking", "out": None, "pulled": None, "peak": None, "spot": None, "middle": None, "outside": [], "told": [], "forecast": None, "asked": 0, "above": 0, "cool": None, "bare": None,
        "rang": None, "rings": 0, "marks": [], "rest": None, "said": [], "by_itself": False}
 
 
@@ -86,6 +93,10 @@ class Probe:
         self._began = None, None   # (what it was asked about, the answer) of began()
         self.docked = None     # whether it lies in its dock, None if nobody knows
         self.in_dock = None    # when a base station last said that it does. None once it was heard since then
+
+    def after(self, moment):
+        """The readings from this moment on. This is asked every few seconds, and a long cook has thousands of them, so it does not walk through all."""
+        return self.trail[bisect_left(self.trail, moment, key=lambda row: row[0]):]
 
     def hear(self, now, air, tips, battery=None, signal=None, via=None):
         """True when this is a new reading that is kept."""
@@ -237,24 +248,29 @@ class Kitchen:
 
     # ---- what somebody pressed ----
 
-    def start(self, probe, food, alert, phones, by, now):
+    def start(self, probe, food, alert, phones, by, now, plate=None):
         if probe not in self.probes:
             raise Refused("no_probe", "There is no such thermometer")
         if probe in self.cooks:
             raise Refused("busy", "Something is on this thermometer already")
         began = self.probes[probe].began()
         cook = deepcopy(BLANK) | {"id": f"{probe}-{int(now)}", "probe": probe, "by": by, "entered": now, "began": began or now, "seen": self.probes[probe].seen()}
-        self._set(cook, food, alert, phones)
+        self._set(cook, food, alert, phones, plate)
         self.cooks[probe] = cook
         return cook
 
     def change(self, probe, **new):
-        """food, alert or phones; what is not named stays. alert None takes the alert away. So does another food that is never that warm, or
-        always warmer: 125° are no target for a chicken."""
+        """food, alert, plate or phones; what is not named stays. alert None takes the target away, and an alert that is named takes the place of
+        a plate. So does another food that is never that warm, or always warmer: 125° are no target for a chicken."""
         cook = self.on(probe)
-        food, before = new.get("food", cook["food"]), cook["alert"]
-        fits = before is None or food == cook["food"] or food not in FOODS or FOODS[food]["span"][0] <= before <= FOODS[food]["span"][1]
-        self._set(cook, food, new.get("alert", before if fits else None), new.get("phones", cook["phones"]))
+        food, before, plate = new.get("food", cook["food"]), cook["alert"], new.get("plate", None if "alert" in new else cook["plate"])
+        aim = before if plate is None else plate
+        fits = aim is None or food == cook["food"] or food not in FOODS or (FOODS[food]["span"][0] <= aim <= FOODS[food]["span"][1] and (plate is None or "rise" in FOODS[food]))
+        if not fits and "plate" not in new:
+            plate = None
+        if food != cook["food"]:
+            cook["rise"] = None
+        self._set(cook, food, new.get("alert", before if fits else None), new.get("phones", cook["phones"]), plate)
         if cook["alert"] != before:
             cook.update(asked=0, forecast=None, above=0, rang=None, told=[t for t in cook["told"] if t in ("lost", "cold")])
             if not cook["out"]:
@@ -294,23 +310,39 @@ class Kitchen:
 
     def mark(self, probe, kind, now, text=""):
         """Something the chef did: a point on the chart."""
-        self.on(probe)["marks"].append({"at": round(now), "kind": kind, "text": text})
+        cook = self.on(probe)
+        cook["marks"].append({"at": round(now), "kind": kind, "text": text})
+        if kind == "heat":   # it was turned up or down on purpose, so what is usual begins anew
+            cook.update(usual=None, low=None)
 
     def unmark(self, probe, at):
         cook = self.on(probe)
         cook["marks"] = [m for m in cook["marks"] if m["at"] != at]
 
-    def review(self, cook_id, verdict, note):
-        """How it turned out, for the next time."""
+    def review(self, cook_id, verdict, note, **more):
+        """How it turned out, for the next time. more: aim, the temperature that somebody wants the next time, and food, what it was."""
         for cook in self.past:
             if cook["id"] == cook_id:
-                cook.update(verdict=verdict, note=note)
+                cook.update(verdict=verdict, note=note, **more)
 
-    def _set(self, cook, food, alert, phones):
+    def _set(self, cook, food, alert, phones, plate=None):
         if food not in FOODS:
             raise Refused("no_food", "There is no such food")
-        cook["food"], cook["alert"] = food, None if alert is None else round(alert, 1)   # as fine as the readings
+        cook["food"], cook["alert"], cook["plate"] = food, None if alert is None else round(alert, 1), None if plate is None else round(plate, 1)   # as fine as the readings
+        if plate is not None:
+            cook["alert"] = self.out_at(cook)
         cook["phones"] = [p for p in phones if p in self.phones]
+
+    def rise(self, cook):
+        """How far the middle will go on rising while it rests: what the forecast says, or what it did the last time, or what is usual."""
+        if cook["rise"] is not None:
+            return cook["rise"]
+        last = next((c for c in self.past if c["food"] == cook["food"] and c["out"] and c["pulled"] is not None and c["peak"] and c["ended"] - c["out"] > 600), None)
+        return max(0, last["peak"] - last["pulled"]) if last else FOODS[cook["food"]].get("rise", 0)
+
+    def out_at(self, cook):
+        """At what temperature it has to come out to be as it is wanted after resting, in whole degrees of the house."""
+        return round(self.fahrenheit(round(self.here(cook["plate"] - min(MOST, self.rise(cook))))), 1)
 
     def out(self, probe, now, by_itself=False, last=None):
         """last: the last reading before the probe was pulled out of the food, if that is how it ended."""
@@ -328,9 +360,11 @@ class Kitchen:
         """It was not out, or it went in again."""
         cook = self.on(probe)
         core = self.core(cook)
+        if core is not None and cook["alert"] is not None and core >= cook["alert"]:   # what it was to reach lies behind it
+            cook.update(alert=None, plate=None)
         # The target sounds again, unless it is that warm already and everybody knows
         known = [t for t in cook["told"] if t not in ("soon", "reached", "rested") or (t != "rested" and core is not None and cook["alert"] is not None and core >= cook["alert"])]
-        cook.update(out=None, spot=None, stage="cooking", peak=None, pulled=None, asked=0, above=0, cool=None, bare=None, rang=None, rest=None, by_itself=False, told=[*known, "stay"])
+        cook.update(out=None, spot=None, stage="cooking", peak=None, pulled=None, crest=None, usual=None, low=None, still=None, asked=0, above=0, cool=None, bare=None, rang=None, rest=None, by_itself=False, told=[*known, "stay"])
         return cook
 
     def end(self, probe, now):
@@ -343,7 +377,7 @@ class Kitchen:
             return None
         middle = [self.core(cook, r) for r in rows]
         gaps = [[a[0] - round(cook["began"]), b[0] - round(cook["began"])] for a, b in zip(rows, rows[1:]) if b[0] - a[0] > GAP]
-        done = {k: cook[k] for k in ("id", "probe", "food", "by", "began", "out", "alert", "pulled")}
+        done = {k: cook[k] for k in ("id", "probe", "food", "by", "began", "out", "alert", "pulled", "plate")}
         of, cut = self.probes[probe], not cook["bare"] and now - rows[-1][0] > GAP   # cut: it fell silent. What came after the last reading, nobody knows
         done.update(number=of.number, name=of.name, color=of.color,   # they stay with the cook when the probe is renamed or gone
                     ended=rows[-1][0] if cut or cook["bare"] else now, cut=cut, seen=cook["seen"], peak=cook["peak"] or max((m for m in middle if m is not None), default=None), spot=cook["spot"], marks=cook["marks"], rest=cook["rest"], gaps=gaps,
@@ -380,9 +414,12 @@ class Kitchen:
             likely = 0.65 * (before["likely"] - last) + 0.35 * likely
             early, late = 0.65 * (before["early"] - last) + 0.35 * early, 0.65 * (before["late"] - last) + 0.35 * late
         cook["forecast"] = {"at": last, "early": last + early, "likely": last + likely, "late": last + late,
-                            "rough": bool(late > 2.3 * max(early, 60) and late - early > 1500),
+                            "rough": bool((late > 2.3 * max(early, 60) and late - early > 1500) or late - early > max(3600, likely / 4)),   # then one time would promise too much
                             "curve": [[round(last + s), *(round(v, 1) for v in t)] for s, *t in curve[::max(1, len(curve) // 60)]],
                             "rest": self._carry(carry, cook["alert"])}
+        cook["rise"] = carry[1] if cook["rise"] is None else 0.65 * cook["rise"] + 0.35 * carry[1]
+        if cook["plate"] is not None and cook["stage"] == "cooking" and likely > SETTLED and (then := self.out_at(cook)) != cook["alert"]:
+            cook["alert"], cook["above"] = then, 0
         said = cook["said"]
         if not said or now - said[-1][0] >= 900:   # how the estimate moved
             said.append([round(now), round(last + likely)])
@@ -408,19 +445,47 @@ class Kitchen:
         f = cook["forecast"]
         if not f or cook["out"] or cook["stage"] == "reached" or f["likely"] - now < 60:
             return None
+        if f["late"] - f["early"] > VAGUE:
+            return f"at least {minutes(f['early'] - now)}"
         return f"{minutes(f['early'] - now)} to {minutes(f['late'] - now)}" if f["rough"] else minutes(f["likely"] - now)
 
     def stalled(self, cook, now):
         """A slow cook stands still between about 145 and 180° while the surface sweats."""
-        core = self.core(cook)
-        if not FOODS[cook["food"]].get("slow") or cook["out"] or core is None or not 140 <= core <= 182:
+        core, probe = self.core(cook), self.probes[cook["probe"]]
+        if not FOODS[cook["food"]].get("slow") or cook["out"] or core is None or not 140 <= core <= 182 or self.going(cook, now):
             return False
-        before = [r for r in self.probes[cook["probe"]].trail if now - 2700 <= r[0] <= now - 1500 and r[0] >= cook["began"]]
-        return bool(before) and core - min(t for t in before[0][2:6] if t is not None) < 2.5
+        before = [r for r in probe.after(max(now - 2700, cook["began"])) if r[0] <= now - 1500 and any(t is not None for t in r[2:6])]
+        air = probe.trail[-1][1]
+        return bool(before) and -1.5 < core - min(t for t in before[0][2:6] if t is not None) < 2.5 and (air is None or air > core + 15)   # what falls does not stand still
+
+    def going(self, cook, now):
+        """The heat is going: for some minutes the air has been well below what was usual, and it goes on falling or is no longer hot enough. An oven
+        that was only turned down stays where it was put. The answer: {since, was}, or None."""
+        if cook["out"] or not cook["low"] or now - cook["low"] < GOING:
+            return None
+        rows = [r for r in self.probes[cook["probe"]].after(now - 900) if r[1] is not None]
+        if not rows:
+            return None
+        air, core = rows[-1][1], self.core(cook)
+        needs = max(core or 0, cook["alert"] or 0) + 10
+        return {"since": cook["low"], "was": cook["usual"]} if rows[0][1] - air >= 5 or air < needs else None
+
+    def called(self, cook):
+        """What the phones call it, so that two of them cannot be mixed up."""
+        name, probe = FOODS[cook["food"]]["name"], self.probes[cook["probe"]].name
+        if cook["food"] == "other":
+            return probe
+        return f"{name}, {probe}" if any(c is not cook and c["food"] == cook["food"] for c in self.cooks.values()) else name
+
+    def rests(self, cook, now):
+        """What the rest does: "rising", "top" when there was nothing higher for five minutes, or "cooling"."""
+        if "rested" in cook["told"]:
+            return "cooling"
+        return "top" if cook["crest"] and now - cook["crest"][0] > 300 else "rising"
 
     def rate(self, probe):
         """How many degrees the middle rose in the last 10 minutes, or None while that is not known."""
-        rows = [r for r in probe.trail if r[0] >= probe.trail[-1][0] - 660] if probe.trail else []
+        rows = probe.after(probe.trail[-1][0] - 660) if probe.trail else []
         if len(rows) < 3 or rows[-1][0] - rows[0][0] < 240:
             return None
         first, last = self.core(probe, rows[0]), self.core(probe, rows[-1])
@@ -432,7 +497,7 @@ class Kitchen:
         """Moves every cook to its stage. The answer is the alerts that are due: (cook, kind, title, message)."""
         due = []
         for cook in list(self.cooks.values()):
-            probe, name, degrees = self.probes[cook["probe"]], FOODS[cook["food"]]["name"], self.say
+            probe, name, degrees = self.probes[cook["probe"]], self.called(cook), self.say
             core = self.core(cook)
 
             def tell(kind, title, message):
@@ -449,7 +514,7 @@ class Kitchen:
                 tell("lost", f"{name}: no word from {probe.name}", f"Last heard {minutes(silent)} ago" + (f", at {degrees(core)}." if core else "."))
             if core is not None and not probe.quiet(now):
                 if cook["out"]:
-                    self._rest(cook, probe, core)
+                    self._rest(cook, probe, core, name, now, tell)
                 else:
                     self._watch(cook, probe, core, probe.trail[-1][1], name, now, tell)
             if cook["rang"] and cook["stage"] == "reached" and not cook["cool"] and (again := sum(now - cook["rang"] >= wait for wait in RINGS)) > cook["rings"]:
@@ -461,7 +526,7 @@ class Kitchen:
                 self.end(cook["probe"], now)
         return due
 
-    def _rest(self, cook, probe, core):
+    def _rest(self, cook, probe, core, name, now, tell):
         """The highest temperature after it came out, and whether the probe is still in the food."""
         if cook["bare"]:
             before = next((r for r in probe.trail if r[0] >= cook["bare"]), None)
@@ -469,17 +534,19 @@ class Kitchen:
                 return
             cook["bare"] = None   # it went in again
         cook["peak"] = max(cook["peak"] or core, core)
+        if cook["crest"] is None or core > cook["crest"][1] + 0.2:
+            cook["crest"] = [probe.trail[-1][0], core]
         if row := self.pulled(cook, cook["out"]):
             cook["bare"] = row[0]
             return
         # It cools for a minute already. A probe that was just pulled out would have fallen further by then
         minute = [r[2 + cook["spot"]] for r in probe.trail[-14:] if r[0] >= max(probe.trail[-1][0] - 75, cook["out"])]
         if len(minute) >= 4 and all(t is not None and t <= cook["peak"] - RESTED for t in minute) and "rested" not in cook["told"]:
-            cook["told"].append("rested")
+            tell("rested", f"{name} {self.say(cook['peak'])}", f"It has stopped rising, {minutes(now - cook['out'])} after it came out.")
             self.news.append((cook["probe"], "rested", cook["food"], cook["peak"]))
 
     def _watch(self, cook, probe, core, air, name, now, tell):
-        degrees = self.say
+        degrees, slow = self.say, FOODS[cook["food"]].get("slow")
         newest, alert = probe.trail[-1][0], cook["alert"]
         if (row := self.pulled(cook, cook["began"])) and row[2 + self.middle(cook)] >= WARM and (air is None or air < row[2 + self.middle(cook)]):
             self.out(cook["probe"], row[0], by_itself=True, last=row)   # pulled out and nobody pressed anything
@@ -497,11 +564,19 @@ class Kitchen:
                 if "reached" not in cook["told"]:
                     cook["rang"], cook["rings"] = now, 0
                 tell("reached", f"{name} {degrees(core)}", f"It reached {self.goal(alert)}.")
-            elif cook["stage"] == "cooking" and core < alert and (core >= alert - NEAR or (left is not None and left <= SOON and core >= alert - 25)):
+            elif cook["stage"] == "cooking" and core < alert and (core >= alert - (1 if slow else NEAR) or (left is not None and left <= SOON and core >= alert - 25)):   # a slow cook needs most of an hour for the last degrees
                 cook["stage"] = "soon"
                 tell("soon", f"{name} {degrees(core)}", f"{self.goal(alert)} in about {minutes(left)}." if left and left > 60 else f"Almost {self.goal(alert)}.")
+        # The air of the last half hour, once it had time to settle, is what is usual. Well below that the heat may be going
+        half = sorted(r[1] for r in probe.after(now - 1800) if r[1] is not None) if newest - cook["began"] >= 2400 else []
+        if half:
+            cook["usual"] = max(cook["usual"] or 0, half[len(half) // 2])
+        cook["low"] = (cook["low"] or newest) if cook["usual"] and air is not None and air < cook["usual"] - WELL_BELOW else cook["low"] if air is None else None
+        if slow and air is not None and air < HOLDS and cook["low"] and newest - cook["low"] >= GOING * 1.5 and self.going(cook, now) and core < (alert or HOLDS):
+            tell("cold", f"{name}: the heat is going", f"The air around it fell from {degrees(cook['usual'])} to {degrees(air)}, and it is at {degrees(core)}.")
+        cook["still"] = (cook["still"] or max(cook["began"], newest - 1800)) if self.stalled(cook, now) else None
         # The air around it: far cooler than a moment ago
-        recent = [r[1] for r in probe.trail if r[0] >= max(now - 2400, cook["began"]) and r[1] is not None]
+        recent = [r[1] for r in probe.after(max(now - 2400, cook["began"])) if r[1] is not None]
         hottest = max(recent, default=0)
         cool = air is not None and hottest > 140 and air < 80 + (hottest - 80) * 0.6
         cook["cool"] = (cook["cool"] or newest) if cool else None
@@ -521,8 +596,8 @@ class Kitchen:
                            "signal": p.signal, "via": p.via, "air": row and row[1], "tips": row[2:6] if row else [None] * 4, "core": self.core(p), "middle": self.middle(p), "rate": self.rate(p), "began": p.began(), "seen": p.seen()})
         cooks = {}
         for key, c in self.cooks.items():
-            cooks[key] = {k: c[k] for k in ("id", "probe", "food", "by", "began", "entered", "stage", "out", "pulled", "peak", "alert", "phones", "forecast")}
-            cooks[key].update(spot=c["spot"], outside=c["outside"], bare=c["bare"], marks=c["marks"], rest=c["rest"], said=c["said"], stalled=self.stalled(c, now), by_itself=c["by_itself"], seen=c["seen"])
+            cooks[key] = {k: c[k] for k in ("id", "probe", "food", "by", "began", "entered", "stage", "out", "pulled", "peak", "alert", "plate", "phones", "forecast")}
+            cooks[key].update(rise=round(self.rise(c), 1), spot=c["spot"], outside=c["outside"], bare=c["bare"], marks=c["marks"], rest=c["rest"], said=c["said"], stalled=self.stalled(c, now), still=c["still"], going=self.going(c, now), by_itself=c["by_itself"], seen=c["seen"])
         return {"probes": probes, "cooks": cooks, "time": now}
 
     def trail(self, key, points=1200):
@@ -575,8 +650,10 @@ class Kitchen:
             for row in probe.trail:
                 row[0] = round(row[0] + by)
         for cook in self.cooks.values():
-            for word in ("entered", "began", "out", "asked", "above", "cool", "bare", "rang"):
+            for word in ("entered", "began", "out", "asked", "above", "cool", "bare", "rang", "low", "still"):
                 cook[word] = moved(cook[word])
+            if cook["crest"]:
+                cook["crest"][0] = moved(cook["crest"][0])
             for mark in cook["marks"]:
                 mark["at"] = round(mark["at"] + by)
             cook["said"] = [[round(at + by), round(ready + by)] for at, ready in cook["said"]]

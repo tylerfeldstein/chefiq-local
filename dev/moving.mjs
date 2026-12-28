@@ -23,13 +23,13 @@ try {
 
 async function cook() {
   const page = await browser.open(`${at.url}/cook?at=22&oven=225&alert=125&still=1&clean=1`, { width: 1180, height: 760, scale: 1 });
-  // How long ago a reading came is noise here, because an hour passes in seconds, and so is the bar with Undo
-  await page.run(`const style = document.createElement("style"); style.textContent = ".age, .bar { visibility: hidden; }"; find("css:.age").getRootNode().append(style);`);
+  // The bar with Undo is noise here, because an hour passes in seconds
+  await page.run(`const style = document.createElement("style"); style.textContent = ".bar { visibility: hidden; }"; find("css:.head").getRootNode().append(style);`);
   const film = [], shot = async (ms) => film.push([await page.see(), ms]);
   const on = (seconds) => page.run(`await hass.callWS({ type: "chefiq_local/on", seconds: ${seconds} }); await wait(90);`);
   const says = (words) => page.run(`return !!find("css:.head")?.textContent.includes(${JSON.stringify(words)});`);
   await shot(900);
-  for (let i = 0; i < 140 && !(await says("Take it out")); i++) { await on(100); await shot(110); }
+  for (let i = 0; i < 140 && !(await says("It reached")); i++) { await on(100); await shot(110); }
   film.at(-1)[1] = 2200;
   await page.run(`await press("It is out"); await wait(300);`);
   await shot(900);

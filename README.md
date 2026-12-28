@@ -26,10 +26,10 @@ the tip. Below it stand the time that is left, the temperature you want, and a c
 sits. The picture takes its color from the temperatures, so you see how far the pink has gone. **Large numbers** fills the whole
 screen for a tablet on the wall. [Cooking](docs/cooking.md) goes through a whole roast.
 
-If you only want the data, **Quick cook** starts with one tap and asks for no product, no target and no notes.
+If you only want the data, **Quick cook** starts with one tap and asks for no food, no target and no notes.
 
 <p align="center">
-  <img src="docs/images/cook/heating.webp" width="260" alt="The page on a phone. The roast is at 105 degrees, 25 minutes before its target of 125, and is expected to rise to between 139 and 152 degrees after resting.">
+  <img src="docs/images/cook/heating.webp" width="260" alt="The page on a phone. The roast is at 105 degrees, 25 minutes before its target of 125. Below that stands when to take it out, when it is ready to eat, and that it is expected to rise to between 139 and 152 degrees after resting.">
   <img src="docs/images/cook/reached.webp" width="260" alt="The same roast at 126 degrees. The top of the page is red and says Take it out, with a large white button, It is out.">
   <img src="docs/images/cook/resting.webp" width="260" alt="The roast after 30 minutes of rest. It is at 143 degrees, 18 more than when it came out, and still rising.">
 </p>
@@ -39,7 +39,8 @@ If you only want the data, **Quick cook** starts with one tap and asks for no pr
 Heat takes its time to reach the middle, so a line drawn through the last few readings is badly wrong for most of a cook. This
 works out how heat travels through your piece of food, from all four sensors and the air around it, and says a range that gets
 narrower as the end comes closer. It does the same for the rest, because a roast that comes out at 125 °F may well end up at
-140. [How it works](docs/how-it-works.md) has the formulas and how far off it was.
+140. So you choose how hot it should be after resting, and it rings that much earlier. [How it works](docs/how-it-works.md) has the
+formulas and how far off it was.
 
 ### Phones that ring, even when they are silent
 

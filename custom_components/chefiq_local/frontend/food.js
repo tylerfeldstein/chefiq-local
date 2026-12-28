@@ -4,7 +4,7 @@
 import { FOODS, NEEDLE, EXPOSURE, DRIFT } from "./img/foods.js";
 
 const W = 1200, H = 640, FINE = 1600, EASE = 1200, NODES = 33, KEEP = 4;
-const PANELS = ["cooked", "raw", "lightRaw", "lightCooked", "glossRaw", "glossCooked", "fat", "face", "extra", "shadow", "depth", "drift", "done", "solid", "brown"], P = PANELS.length;
+const PANELS = ["cooked", "raw", "lightRaw", "lightCooked", "glossRaw", "glossCooked", "fat", "face", "extra", "shadow", "depth", "drift", "done", "solid", "brown", "set"], P = PANELS.length;
 export const ASPECT = W / H;
 export { NEEDLE };
 
@@ -14,7 +14,10 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 const file = (name) => new URL(`./img/${name}.webp`, import.meta.url).href;
 // Two probes were photographed. Another color is laid over the yellow one, whose shadows and highlights it takes; anything nearly black is the black one
 const needle = (color) => (Math.max(...[1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))) < 70 ? "black" : "yellow");
-const foodOf = (look) => FOODS[look] ?? FOODS.other ?? FOODS.roast;
+// Nobody said what is cooking. Then no food is made up: the picture is the probe alone, in the glow of what its sensors feel
+const EMBER = [[35, "#3c4c5e"], [70, "#6a4a44"], [100, "#a03a24"], [140, "#d2491f"], [180, "#ee7427"], [212, "#f79a3c"]];
+const ALONE = { ...FOODS.roast, alone: true, still: 120, top: 0, lean: EMBER, swatch: EMBER.map(([t, hex]) => [t, ...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))]) };
+const foodOf = (look) => FOODS[look] ?? ALONE;
 
 // ---- colours ----
 const linear = (hex) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
@@ -64,8 +67,9 @@ in vec2 at; out vec4 color;
 uniform sampler2D sheet, needle;
 uniform vec2 size, sensors[4];
 uniform vec4 from[${P}], place[${P}], needleAt;       // of every part: x, y in the sheet, x, y in the picture; width, height, scale, there or not
-uniform float curve[${NODES}], old[${NODES}], more[4], oldMore[4], lightTop, glossTop, crust, through, withNeedle, ghost, grey, line, pixel, dyed;
-uniform vec2 turns; uniform vec3 warm, dye;
+uniform float curve[${NODES}], old[${NODES}], more[4], oldMore[4], lightTop, glossTop, closed, crust, through, withNeedle, ghost, grey, line, pixel, dyed;
+uniform vec2 turns, tones; uniform vec3 warm, dye;
+uniform vec4 felt; uniform float alone;
 uniform int stops; uniform vec4 lean[12], fatty[6], other[6];
 const vec2 PICTURE = vec2(${W}., ${H}.);
 vec3 part(int i, vec2 p, vec3 none) {
@@ -81,10 +85,18 @@ vec3 ramp(vec4 s[6], float t) { vec3 c = s[0].rgb; for (int i = 1; i < 6; i++) i
 float chance(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
 float cloud(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return mix(mix(chance(i), chance(i + vec2(1., 0.)), f.x), mix(chance(i + vec2(0., 1.)), chance(i + 1.), f.x), f.y); }
 vec3 film(vec3 c) { vec3 x = max(c, 0.) * ${EXPOSURE.toFixed(3)}, y = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); return mix(1.055 * pow(y, vec3(1. / 2.4)) - .055, 12.92 * y, lessThan(y, vec3(.0031308))); }
+vec3 embers(vec2 p) {   // the glow around the needle: at every sensor what it feels, and in between what lies between them
+  vec2 a = sensors[0], way = sensors[3] - a; float u = dot(p - a, way) / dot(way, way), t = felt.x; for (int i = 1; i < 4; i++) t = mix(t, felt[i], clamp((p.x - sensors[i - 1].x) / (sensors[i].x - sensors[i - 1].x), 0., 1.));
+  float far = length(p - a - clamp(u, -.08, 1.1) * way) / (34. + 16. * cloud(p / vec2(150., 50.)) + .10 * t); return ramp(lean, stops, t) * (.20 * exp(-far * far) + .075 * exp(-far * .9));
+}
 void main() {
   vec2 p = at * PICTURE; float face = part(7, p, vec3(0.)).r, shade = mix(1., part(9, p, vec3(.5)).r * 2., withNeedle * well(9, p));
-  vec3 cooked = part(0, p, vec3(0.)), c = mix(cooked, part(1, p, cooked), (1. - crust) * well(1, p)), under = vec3(.02);
-  c = mix(c, part(12, p, c), crust * through * well(12, p));            // cooked through: no red juice on the board, and brown meat shines on it
+  // the outside has four pictures: raw, closed by the heat and wet, browned, and with a deep crust. It browns as in the oven: dark and high places first, in patches that grow together. The board changes evenly
+  vec3 cooked = part(0, p, vec3(0.)), c = part(1, p, cooked), under = vec3(.02); float body = part(13, p, vec3(0.)).r, some = .6 * cloud(p / vec2(52., 26.)) + .4 * cloud(p / vec2(15., 9.) + 3.);
+  float dark = clamp((dot(cooked, vec3(.333)) - tones.x) / (tones.y - tones.x), 0., 1.), late = mix(.5, .5 * dark + .5 * some, body), soft = mix(.9, .32, body);
+  c = mix(c, part(15, p, c), smoothstep(some * body * .5, .5 + some * body * .5, closed));
+  c = mix(cooked, c, (1. - smoothstep(late - soft, late + soft, crust * (1. + 2. * soft) - soft)) * well(1, p));
+  c = mix(c, part(12, p, c), crust * smoothstep(some * body * .4, .6 + some * body * .4, through) * well(12, p));            // cooked through: a deep crust, no red juice on the board, and brown meat shines on it
   c = pow(pow(c, vec3(2.2)) * shade, vec3(1. / 2.2));
   if (face > .004) {
     float d = part(10, p, vec3(0.)).r, lr = part(2, p, vec3(.7)).r, lc = part(3, p, vec3(.7)).r;
@@ -94,7 +106,7 @@ void main() {
     fat *= 1. - .4 * smoothstep(128., 170., t) * (1. - smoothstep(.86, .95, fat));     // fine marbling melts into the meat, a layer of fat stays
     vec3 flesh = mix(ramp(lean, stops, t), ramp(fatty, t), fat); if (place[8].w > .5) flesh = mix(flesh, ramp(other, t), part(8, p, vec3(0.)).r);
     flesh *= mix(vec3(1.), vec3(.60, .40, .26), shut);                                               // below the crust the meat is browned
-    under = flesh * light * warm; gloss *= mix(1. - .45 * clamp((t - 125.) / 25., 0., 1.) - .15 * clamp((t - 150.) / 15., 0., 1.), 1., .7 * fat) * (1. - .5 * shut); gloss = min(gloss, .035) + max(gloss - .035, 0.) * .55;   // well done meat is drier, but never dry; broad shine must not turn to milk
+    under = flesh * light * warm; gloss *= mix((1. + .9 * smoothstep(98., 128., t)) * (1. - .50 * clamp((t - 140.) / 22., 0., 1.) - .20 * clamp((t - 162.) / 25., 0., 1.)), 1. + .5 * smoothstep(100., 135., t), .7 * fat) * (1. - .5 * shut); gloss = min(gloss, .035) + min(max(gloss - .035, 0.), .12) * .55 + max(gloss - .155, 0.);   // the juice comes to the surface with the heat; well done meat is drier, but never dry; broad shine must not turn to milk, a bead of juice stays bright
     flesh = pow(flesh, vec3(1. + .12 * clamp(1. - light, -.3, .8)));                                // light that comes out of a dark spot has gone through more meat
     vec3 cut = film((flesh * light * warm + gloss * vec3(1.05, 1., .93)) * shade);
     if (ghost > 0.) { float g = nodes(d, true) + around(p, true) - line, w = abs(g) / max(fwidth(g), .0001); vec2 m = p - vec2(480., 300.); float dash = smoothstep(.35, .5, abs(fract(atan(m.y * 1.9, m.x) * 11.) - .5) * 2.); cut = mix(cut, vec3(.96, .96, .94), ghost * .62 * (1. - smoothstep(.3, .7, fat)) * dash * smoothstep(1.5 * pixel + .6, .5 * pixel, w * pixel)); }
@@ -102,7 +114,7 @@ void main() {
   }
   // the light of the photograph falls off by itself; only towards the borders of the picture the board goes over into the ground of the page, unevenly. The food and the probe do not fade
   vec2 e = at + .055 * (vec2(cloud(p / vec2(190., 60.)), cloud(p / vec2(150., 45.) + 7.)) - .5) + .02 * (cloud(p / vec2(40., 12.)) - .5); float solid = part(13, p, vec3(0.)).r, seen = smoothstep(.01, .14, e.x) * smoothstep(.99, .86, e.x) * smoothstep(.965, .74, e.y) * smoothstep(.0, .12, at.y); seen = max(seen, solid);
-  c *= seen;
+  c *= seen; if (alone > .5) { c = film(embers(p)) * smoothstep(0., .10, at.x) * smoothstep(0., .10, at.y) * smoothstep(1., .90, at.y); under = embers(p); seen = 1.; }
   if (withNeedle > 0.) {
     vec2 q = (p - needleAt.xy) / needleAt.zw;
     if (all(greaterThan(q, vec2(0.))) && all(lessThan(q, vec2(1.)))) {      // above the probe, below it how much of the cut it mirrors
@@ -157,12 +169,13 @@ function develop(s, canvas, width) {
   if (G.canvas.width !== w || G.canvas.height !== h) { G.canvas.width = w; G.canvas.height = h; }
   gl.viewport(0, 0, w, h);
   const color = s.probe && needle(s.probe); if (color) texture(file(color), 1);
-  texture(file(s.name), 0);
-  const from = new Float32Array(P * 4), place = new Float32Array(P * 4); PANELS.forEach((n, i) => { const p = food.at[n]; if (p) { from.set([p[0], p[1], p[4], p[5]], i * 4); place.set([p[2], p[3], p[6], 1], i * 4); } });
-  const most = s.most, now = hottest(food, heat(food, shown.tips, shown.air), most && heat(food, most.tips, most.air)), then = s.ghost ? heat(food, s.ghost, null) : now, outer = Math.max(...[...shown.tips, ...(most?.tips ?? [])].filter((t) => t != null), 0);
+  texture(file(food.alone ? color ?? "black" : s.name), 0);
+  const from = new Float32Array(P * 4), place = new Float32Array(P * 4); PANELS.forEach((n, i) => { const p = food.at[n]; if (p && !food.alone) { from.set([p[0], p[1], p[4], p[5]], i * 4); place.set([p[2], p[3], p[6], 1], i * 4); } });
+  const most = s.most, now = hottest(food, heat(food, shown.tips, shown.air), most && heat(food, most.tips, most.air)), then = s.ghost ? heat(food, s.ghost, null) : now, [first, to] = food.browns ?? [58, 112], outer = Math.max(...[...shown.tips, ...(most?.tips ?? [])].filter((t) => t != null), 0);
   gl.uniform4fv(u.from, from); gl.uniform4fv(u.place, place); gl.uniform2f(u.size, ...food.size); gl.uniform2fv(u.sensors, NEEDLE.tips.flatMap(([x, y]) => [x * W, y * H]));
   gl.uniform1fv(u.curve, now.curve); gl.uniform1fv(u.more, now.more); gl.uniform1fv(u.old, then.curve); gl.uniform1fv(u.oldMore, then.more); gl.uniform1f(u.ghost, s.ghost ? 1 : 0); gl.uniform1f(u.line, food.line);
-  gl.uniform1f(u.lightTop, food.light); gl.uniform1f(u.glossTop, food.gloss); gl.uniform3fv(u.warm, food.warm); gl.uniform2fv(u.turns, food.turns); gl.uniform1f(u.crust, smooth(...(food.browns ?? [58, 112]), outer)); gl.uniform1f(u.through, smooth(...(food.through ?? [138, 160]), now.curve[NODES - 1])); gl.uniform1f(u.withNeedle, color ? 1 : 0); gl.uniform1f(u.grey, s.grey ? 1 : 0); gl.uniform1f(u.pixel, W / w);
+  gl.uniform1f(u.lightTop, food.light); gl.uniform1f(u.glossTop, food.gloss); gl.uniform3fv(u.warm, food.warm); gl.uniform2fv(u.turns, food.turns); gl.uniform1f(u.closed, smooth(first, first + (to - first) * 0.65, outer)); gl.uniform1f(u.crust, clamp((outer - mix(first, to, 0.4)) / ((to - first) * 1.05))); gl.uniform2f(u.tones, ...food.tones); gl.uniform1f(u.through, smooth(...(food.through ?? [138, 160]), now.curve[NODES - 1])); gl.uniform1f(u.withNeedle, color ? 1 : 0); gl.uniform1f(u.grey, s.grey ? 1 : 0); gl.uniform1f(u.pixel, W / w);
+  gl.uniform1f(u.alone, food.alone ? 1 : 0); const felt = shown.tips.map((t, i) => t ?? shown.tips.slice(0, i).findLast((x) => x != null) ?? shown.tips.find((x) => x != null) ?? 70); gl.uniform4fv(u.felt, felt);
   gl.uniform1i(u.stops, food.lean.length); gl.uniform4fv(u.lean, stops(food.lean, 12)); gl.uniform4fv(u.fatty, stops(food.fat, 6)); if (u.other) gl.uniform4fv(u.other, stops(food.extra ?? food.fat, 6));
   if (color) gl.uniform4fv(u.needleAt, FOODS.probes[color].at);
   gl.uniform1f(u.dyed, color === "yellow" && s.probe.toLowerCase() !== "#f2c230" ? 1 : 0); gl.uniform3fv(u.dye, s.probe ? [1, 3, 5].map((i) => parseInt(s.probe.slice(i, i + 2), 16) / 255) : [0, 0, 0]);
@@ -190,13 +203,13 @@ async function paint(s) {
   if (states.get(s.host) !== s || !s.host.clientWidth) return;
   const w = width(s);
   if (s.plain || broken) {
-    const url = s.kind === "idle" ? file("idle") : file(s.name + "-small"), e = fetched(url), color = !s.plain && s.probe && needle(s.probe), n = color && fetched(file(color));
+    const url = s.kind === "idle" || s.food?.alone ? file("idle") : file(s.name + "-small"), e = fetched(url), color = !s.plain && !s.food?.alone && s.probe && needle(s.probe), n = color && fetched(file(color));
     await e.wait; await n?.wait; if (states.get(s.host) !== s || !e.ready) return;
     const pen = s.canvas.getContext("2d"); s.canvas.width = w; s.canvas.height = Math.round(w / ASPECT); pen.imageSmoothingQuality = "high"; s.canvas.style.filter = s.grey ? "grayscale(1) opacity(.62)" : ""; pen.drawImage(e.img, 0, 0, s.canvas.width, s.canvas.height);
     if (n?.ready) { const k = w / W, [x, y, a, b] = FOODS.probes[color].at; pen.drawImage(n.img, 0, 0, a, b - 1, x * k, y * k, a * k, b * k); }
     s.canvas.style.opacity = 1; s.drawn = true; return;
   }
-  const need = [fetched(file(s.name)), ...(s.probe ? [fetched(file(needle(s.probe)))] : [])];
+  const need = [...(s.food.alone ? [fetched(file("black"))] : [fetched(file(s.name))]), ...(s.probe ? [fetched(file(needle(s.probe)))] : [])];
   if (need.some((e) => !e.ready)) { if (!s.waiting) { s.waiting = true; await Promise.all(need.map((e) => e.wait)); s.waiting = false; if (need.every((e) => e.ready)) paint(s); } return; }
   if (!studio()) { if (broken) paint(s); return; }
   s.canvas.style.filter = ""; if (develop(s, s.canvas, w)) s.canvas.style.opacity = 1;
@@ -218,14 +231,14 @@ const higher = (a, b) => (a == null ? b : b == null ? a : Math.max(a, b)), any =
 // the moment it came out, shows as a thin line how far the heat had come then. most: {tips, air}, the hottest each sensor has been in this cook up to the moment
 // shown: meat keeps that colour while it cools. Without it the ghost and what was shown since stand in for it. small: a finished picture without the needle, unless tips are given.
 export function picture(host, { look, tips = null, air = null, probe = null, ghost = null, most = null, small = false, grey = false, steam = false } = {}) {
-  const s = frame(host, "food"), name = FOODS[look] ? look : FOODS.other ? "other" : "roast", have = any(tips), use = have ?? usual(FOODS[name].still); ghost = any(ghost);
-  if (small && !have) { const key = `${name} ${grey}`; if (s.key !== key || !s.plain) { Object.assign(s, { key, plain: true, name, food: FOODS[name], grey, probe: null }); paint(s); } mist(s, false); return; }
+  const s = frame(host, "food"), name = FOODS[look] ? look : "other", food = foodOf(name), have = any(tips), use = have ?? usual(food.still); ghost = any(ghost);
+  if (small && !have) { const key = `${name} ${grey}`; if (s.key !== key || !s.plain) { Object.assign(s, { key, plain: true, name, food, grey, probe: null }); paint(s); } mist(s, false); return; }
   if (any(most?.tips)) most = { tips: any(most.tips), air: most.air ?? null };
-  else if (ghost) { const old = s.name === name && s.ghost && s.most; most = { tips: use.map((t, i) => (t > 214 ? ghost[i] : higher(higher(t, ghost[i]), old ? old.tips[i] : null))), air: higher(old ? old.air : 280, air) }; }
+  else if (ghost && !food.alone) { const old = s.name === name && s.ghost && s.most; most = { tips: use.map((t, i) => (t > 214 ? ghost[i] : higher(higher(t, ghost[i]), old ? old.tips[i] : null))), air: higher(old ? old.air : 280, air) }; }
   else most = null;
   const round = (v) => (v == null ? null : Math.round(v)), key = JSON.stringify([name, use, air == null ? null : Math.round(air / 4), probe, ghost, grey, most && [...most.tips.map(round), round(most.air / 4)]]); mist(s, steam && !grey);
   if (key === s.key) return;
-  const other = s.name !== name || s.plain; Object.assign(s, { key, plain: false, name, food: FOODS[name], probe, ghost, most, grey });
+  const other = s.name !== name || s.plain; Object.assign(s, { key, plain: false, name, food, probe, ghost: food.alone ? null : ghost, most, grey });
   if (other) s.shown = null;
   ease(s, use, air);
 }
@@ -242,7 +255,7 @@ function mist(s, on) {
   s.canvas.after(box);
 }
 
-export function idle(host) { const s = frame(host, "idle"); if (s.key !== "idle") { Object.assign(s, { key: "idle", plain: true }); paint(s); } }
+export function idle(host) { const s = frame(host, "idle"); if (s.key !== "idle") { Object.assign(s, { key: "idle", plain: true, food: null }); paint(s); } }
 
 export function free(host) {
   const s = states.get(host); if (!s) return;

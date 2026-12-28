@@ -13,8 +13,7 @@ with all four sensors (Levenberg-Marquardt, from eight beginnings). What is usua
 those were learned from 214 simulated cooks. Then many sets of numbers that fit are run into the future. The middle one of their answers
 is the estimate, and how far they are apart is how sure it is. The nearer the end, the more the measured rate of rise has its say.
 
-It was compared with a straight line and with Newton's law, on simulated cooks and on recordings of real ones: see
-docs/how-it-works.md. All temperatures are in °F, all times in seconds. No Home Assistant in here, so it can be tested alone.
+It was compared with a straight line and with Newton's law, on simulated cooks: see docs/how-it-works.md. All temperatures are in °F, all times in seconds. No Home Assistant in here, so it can be tested alone.
 """
 
 import numpy as np
@@ -62,7 +61,7 @@ RATE = 900                     # seconds over which the present rate is measured
 SAY = 0.15                     # the rate decides half when what is left is this part of the time in
 REST = 3 * 3600                # the rest is looked at for so long
 ROOM = 72                      # °F, the air it rests in
-STILL = (0.05, 0.4)            # still air takes the heat slower than an oven brings it: this part of it. From one real roast and eight simulated ones
+STILL = (0.05, 0.4)            # still air takes the heat slower than an oven brings it: this part of it.
 UNSURE = (0.2, 0.02)                  # the equation itself is not perfect: the range is at least this wide (part of what is left, of the time in)
 
 

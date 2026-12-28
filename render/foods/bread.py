@@ -38,6 +38,14 @@ def side(state, Mat):
     return g.set(Base_Color=g.mix(g.mul(flour, .38), g.mix(low, golden, torn), (.62, .54, .42)), Roughness=g.add(g.step(fine, .3, .7, .42, .60), g.mul(flour, .25)), Specular_IOR_Level=.38, Normal=g.bump(g.add(g.add(mid, g.mul(fine, .6)), g.mul(g.mul(low, fine), 1.2)), .05, 1.))
 
 
+def set_(Mat):
+    """The skin has dried and is just taking its first colour."""
+    g = side('raw', Mat); q = g.noise(g.place(), 1.6, 5, .6); c = g.b.inputs['Base Color'].links[0].from_socket; return g.set(Base_Color=g.mix(g.step(q, .40, .66, .25, .85), c, (.58, .36, .15)), Roughness=.6, Subsurface_Weight=.3)
+
+
+YOUNG = .45
+
+
 def rim(g, state, fat):
     q = g.noise(g.place(), 6., 5, .7); return g.ramp(q, [(.3, (.50, .41, .26)), (.7, (.58, .48, .31))] if state == 'raw' else [(.34, (.085, .028, .008)), (.52, (.21, .083, .024)), (.70, (.38, .185, .062))])
 

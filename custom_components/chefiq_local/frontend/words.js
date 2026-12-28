@@ -79,6 +79,7 @@ export const ago = (seconds) => (seconds < 45 ? t("now") : t("ago", { span: span
 export const ahead = (seconds) => span(Math.max(60, seconds < 3600 ? seconds : 300 * Math.round(seconds / 300)));   // hours ahead nobody knows the minute
 // "25 to 40 min": the unit is said once
 export const spans = (from, to) => (Math.round(Math.max(60, to) / 60) < 60 ? t("span.range", { from: Math.max(1, Math.round(from / 60)), to: Math.max(1, Math.round(to / 60)) }) : t("from_to", { from: ahead(from), to: ahead(to) }));
+export const vague = (f) => f.late - f.early > 4 * 3600;   // when it can be ready that much earlier or later, a time would only mislead
 export const long = (seconds) => { const m = Math.round(Math.abs(seconds) / 60), h = Math.floor(m / 60); return Math.abs(seconds) < 30 ? t("long.none") : [h && t("long.h", { n: h }), (m % 60 || !h) && t("long.min", { n: Math.max(1, m % 60) })].filter(Boolean).join(" "); };
 
 // ---- names of the server ----
@@ -100,9 +101,9 @@ export const spoken = (probe, cook, name, now = Date.now() / 1000) => {
   if (cook?.out) { const up = known(cook.pulled) ? Math.round(shownBy(heart - cook.pulled)) : 0; list.push(t("say.resting", { long: long(now - cook.out) })); if (up) list.push(t(up > 0 ? "say.more" : "say.less", { n: Math.abs(up) })); }
   else if (reached) list.push(t("say.reached", { goal: goal(cook.alert) }));
   else if (cook) {
-    if (cook.stalled) list.push(t("stage.stalled")); else if (cook.stage === "soon") list.unshift(t("stage.soon"));
-    if (cook.alert != null) list.push(t("say.target", { goal: goal(cook.alert) }));
-    if (cook.forecast && cook.forecast.late > now) list.push(t("say.expected", { when: between(cook.forecast.early, cook.forecast.late) }));
+    if (cook.going) list.push(t("stage.going")); else if (cook.stalled) list.push(t("stage.stalled")); else if (cook.stage === "soon") list.unshift(t("stage.soon"));
+    if (cook.alert != null) list.push(t("say.target", { goal: goal(cook.alert) })); if (cook.plate != null) list.push(t("on_plate", { goal: goal(cook.plate) }));
+    if (cook.forecast && cook.forecast.late > now) list.push(vague(cook.forecast) ? t("not_before", { clock: clock(900 * Math.floor(cook.forecast.early / 900)) }) : t("say.expected", { when: between(cook.forecast.early, cook.forecast.late) }));
   }
   if (known(probe.air)) list.push(t("say.air", { degrees: say(probe.air) }));
   return `${all(list)}${old > 60 ? ` ${t("say.heard", { long: long(old) })}` : ""}`;

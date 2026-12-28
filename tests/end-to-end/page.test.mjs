@@ -43,7 +43,7 @@ test("both phones are chosen, and one is tried", async () => {
   await home();
 });
 
-test("a quick cook starts with one tap, without a product, and takes notes", async () => {
+test("a quick cook starts with one tap, without a food, and takes notes", async () => {
   await simulate("set", { name: "Probe 1", radius: 2, oven: 400 });
   await simulate("pass", { seconds: 240 });
   await phone.press("Quick cook", { nth: 0 });   // two thermometers share the screen, the upper one is the first
@@ -61,27 +61,30 @@ test("it is a steak after all, with a target, and the other one sees it at once"
   await until(() => told.cook(KEY1).food === "steak", 5, "the steak");
   assert.equal(told.cook(KEY1).marks.length, 1, "the note stays");
   await wait(1); await phone.press(key("target"));
-  await phone.see("Ring at 128°");
+  const plate = Number((await phone.see("Ring for")).match(/Ring for (\d+)° after resting/)[1]);
   await picture(phone, "page-target");
   for (const other = { selector: '[data-do="who"][aria-pressed="false"]' }; await phone.find(other); await wait(0.3)) await phone.press(other);   // the own one is chosen already
   await phone.press(key("set"));
-  await until(() => told.cook(KEY1)?.alert === 128, 5, "the target");
+  await until(() => told.cook(KEY1)?.plate === plate, 5, "the target");
+  assert.ok(told.cook(KEY1).alert < plate, "it rings before that, because the steak goes on rising");
   assert.deepEqual(told.cook(KEY1).phones.length, 2, "both ring");
-  await computer.see("Steak"); await computer.see("128°");
+  await computer.see("Steak"); await computer.see(`${plate}° after resting`);
   await computer.press({ text: "Undo" }, { seconds: 2 }).then(() => assert.fail("only who pressed can take it back"), () => {});
 });
 
 test("the target is reached, it is taken out, rests, and is finished", async () => {
-  for (let i = 0; i < 30 && told.cook(KEY1).stage !== "reached"; i++) await simulate("pass", { seconds: 120 });
-  await phone.see("Take it out"); await computer.see("Take it out");
+  let into = 240;   // as long as the quick cook was in the heat above
+  for (; into < 3840 && told.cook(KEY1).stage !== "reached"; into += 120) await simulate("pass", { seconds: 120 });
+  await phone.see("It reached"); await computer.see("It reached");
   await picture(phone, "page-reached"); await picture(computer, "page-reached-computer");
   await computer.press("It is out");
-  await phone.see("since out");
-  await simulate("set", { name: "Probe 1", radius: 2, oven: 400, into: 1300, out: 1300 });
+  await phone.see("since it came out");
+  await simulate("set", { name: "Probe 1", radius: 2, oven: 400, into, out: into });
   await simulate("pass", { seconds: 420 });
-  await phone.see("Resting"); await picture(phone, "page-resting");
+  await phone.see("Expected top").catch(() => phone.see("highest")); await picture(phone, "page-resting");
   await phone.press("Finish");
   await until(() => told.past?.past.length === 1, 5, "it to be kept");
+  await phone.see("how was it?"); await wait(0.7);   // a new panel takes no presses at first, so that a double tap on Finish is no verdict
   await phone.press("Right");
   await until(() => told.past.past[0].verdict === "right", 5, "the verdict");
   await picture(phone, "page-finished");
@@ -127,7 +130,7 @@ test("Home Assistant starts again while the page is open", async () => {
   await here.house.stop();
   await phone.see("No connection", 20);
   await here.house.start();
-  await until(async () => { const text = await phone.text(); return !text.includes("No connection") && text.includes("Heard just now"); }, 60, "the page to come back by itself");
+  await until(async () => { const text = await phone.text(); return !text.includes("No connection") && text.includes("Cooked before"); }, 60, "the page to come back by itself");
   await picture(phone, "page-back");
 });
 

@@ -346,7 +346,7 @@ class Stove:
             self.log("tick", "Following the cooks failed")
         for cook, kind, title, message in due:
             for phone in cook["phones"]:
-                self.send(phone, alerts.alert(cook["probe"], kind, title, message, f"/{self.panel.path}"))
+                self.send(phone, alerts.alert(cook["probe"], kind, title, message, f"/{self.panel.path}", loud=kind == "cold" and bool(cook["alert"] and FOODS[cook["food"]].get("slow"))))
         self.show_cards(now)
         self.happened()
         if due:

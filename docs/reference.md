@@ -88,7 +88,7 @@ why, for example that something is on this thermometer already.
 | `salmon` | Salmon | 100, 155 °F |
 | `fish` | White fish | 110, 160 °F |
 | `bread` | Bread | 170, 212 °F |
-| `other` | Quick cook, without a product | 80, 212 °F |
+| `other` | Quick cook, without a food | 80, 212 °F |
 
 The names on each scale are in [Cooking](cooking.md#the-temperatures-it-suggests).
 
@@ -123,9 +123,13 @@ The names on each scale are in [Cooking](cooking.md#the-temperatures-it-suggests
 | Phones are told that it's silent | After 10 minutes |
 | **Soon** | 10 minutes before the likely time if the food is within 25 °F of its target, or 4 °F before the target |
 | **Take it out** | Two readings in a row at or above the target |
-| The alarm rings again | 2 and 5 minutes later, if nobody did anything and the air is still hot |
+| The alarm rings again | 2, 5 and 10 minutes later, if nobody did anything and the air is still hot |
 | The food is marked as out | The air has been much cooler for 3 minutes and the middle is at most 8 °F below its target, or the probe was pulled out |
+| **Losing heat** | The air was more than 35 °F below its usual height for 10 minutes, and it goes on falling or is no longer 10 °F hotter than the food and its target |
+| "The heat is going" on the phones | The same for 15 minutes, with air below 200 °F, for brisket and pork shoulder |
 | "The heat is gone" | The air was much cooler for 9 minutes and is below 120 °F |
+| The temperature to take it out at stops moving, if the target is meant after resting | 10 minutes before the likely time |
+| "It has stopped rising" | The middle is 1 °F below its highest for about a minute |
 | The probe counts as pulled out | The middle falls by 8 °F or more within 3 minutes |
 | A cook ends | 1 hour after the probe was pulled out, 12 hours after the food came out, or 8 hours without a word |
 | A base station is tried again | After 5 seconds, then with growing pauses of up to a minute |

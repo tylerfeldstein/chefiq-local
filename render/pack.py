@@ -48,7 +48,7 @@ def colour(ramp, t): c = lin(hexes(ramp)); x = [a for a, _ in ramp]; return np.s
 
 STEEL = lambda x: math.tan(math.radians(3)) * (x + .4)   # needle_z() of studio.py
 BROWN = (.60, .40, .26)   # what the browning of the crust leaves of the light, food.js has the same
-damp = lambda t: 1 - .45 * np.clip((t - 125) / 25, 0, 1) - .15 * np.clip((t - 150) / 15, 0, 1)   # well done meat is drier, but never dry
+damp = lambda t: (1 + .9 * smooth(98, 128, t)) * (1 - .50 * np.clip((t - 140) / 22, 0, 1) - .20 * np.clip((t - 162) / 25, 0, 1))   # the juice comes to the surface, and well done meat is drier, but never dry
 
 
 def box(m, pad=6):
@@ -70,7 +70,7 @@ def larger(a, h, w):
 def food(src, dst, name, view):
     d = describe(name); r = lambda n: exr(f'{src}/{name}/{n}.exr'); z = np.load(f'{src}/{name}/sheet.npz'); X, Z = view['X'], view['Z']
     onto = lambda a, out: lay(a, z['sheet'], X, Z, out)
-    sharp = exr(f'{src}/{name}/base-cooked.exr', WIDE)[..., :3]; base = {'cooked': small(sharp, W, H), 'raw': r('base-raw')[..., :3]}; done = r('done')[..., :3]; fine = lambda n: exr(f'{src}/{name}/{n}.exr', FINE); mask = fine('mask'); share = lambda m, k: np.clip(m[..., k] / np.maximum(m[..., 0], .05), 0, 1); FAT, EXTRA = share(mask, 1), share(mask, 2); FACE = mask[..., 0].clip(0, 1); mask = small(mask, W, H); face = mask[..., 0].clip(0, 1); solid = mask[..., 3].clip(0, 1); fat, extra = share(mask, 1), share(mask, 2)
+    sharp = exr(f'{src}/{name}/base-cooked.exr', WIDE)[..., :3]; base = {'cooked': small(sharp, W, H), 'raw': r('base-raw')[..., :3]}; done, closed = r('done')[..., :3], r('set')[..., :3]; fine = lambda n: exr(f'{src}/{name}/{n}.exr', FINE); mask = fine('mask'); share = lambda m, k: np.clip(m[..., k] / np.maximum(m[..., 0], .05), 0, 1); FAT, EXTRA = share(mask, 1), share(mask, 2); FACE = mask[..., 0].clip(0, 1); mask = small(mask, W, H); face = mask[..., 0].clip(0, 1); solid = mask[..., 3].clip(0, 1); fat, extra = share(mask, 1), share(mask, 2)
     depth = np.clip(onto(z['depth'], 0), 0, 1); drift = np.clip(onto(z['drift'], 0) / 2.8 + .5, 0, 1); brown = np.clip(onto(z['brown'], 0), 0, 1)
     light = {s: fine('light-' + s)[..., :3] / .5 for s in base}; gloss = {s: fine('gloss-' + s)[..., :3].mean(-1) for s in base}; on = FACE > .5; warm = np.mean([light[s][on].mean(0) for s in base], 0); warm = warm / warm.mean(); light = {s: v.mean(-1) for s, v in light.items()}
     FX, FZ = (larger(v, *FACE.shape) for v in (X, Z)); threads = {s: lay(z[s + 'Fine'].astype('f4'), z['sheet'], FX, FZ) for s in base}; light = {s: v * threads[s] for s, v in light.items()}; gloss = {s: v * np.clip(threads[s], .5, 1.4) ** 3 for s, v in gloss.items()}
@@ -78,9 +78,9 @@ def food(src, dst, name, view):
     # what the needle takes from the light and gives back, as a factor (stored as half of it)
     e = .012; dark = blur((lum(r('shadow')[..., :3]) + e) / (lum(base['cooked']) + e), 1); dark = 1 + (dark - 1) * smooth(.02, .07, np.abs(dark - 1)); below = smooth(0, .12, STEEL(X) - Z) * smooth(1.1, .5, STEEL(X) - Z); dark = dark * (1 - below) + below * dark ** .4 * blur(np.minimum(dark, 1), 6) ** 1.1;   # the light comes from above: the shadow below the steel is the wider one
     sh = box(np.abs(blur(dark, 3) - 1) > .06, 10)
-    def differs(a, b, over=.03): m = lum(np.abs(tone(a) - tone(b))) > over; m[:, :10] = m[:, -10:] = False; return box(blur(m.astype(float), 4) > .12, 8)
-    o = differs(base['cooked'], base['raw']); no = 1 - (face > .5)[..., None]; dn = differs(base['cooked'] * no, done * no, .012)
-    grey = lambda a: np.repeat(a[..., None], 3, -1); crop = lambda a, b: a[b[1]:b[3], b[0]:b[2]]; F = [v * FINE // W for v in f]; panels = [('cooked', tone(sharp), [0, 0, W, H]), ('raw', crop(tone(base['raw']), o), o), ('done', crop(tone(done), dn), dn)]
+    def differs(a, *b, over=.03): m = np.max([lum(np.abs(tone(a) - tone(q))) for q in b], 0) > over; m[:, :10] = m[:, -10:] = False; return box(blur(m.astype(float), 4) > .12, 8)
+    o = differs(base['cooked'], base['raw'], closed); no = 1 - (face > .5)[..., None]; dn = differs(base['cooked'] * no, done * no, over=.012); hidden = blur(face, 5)[..., None] > .97; outer = (solid > .8) & (face < .05); young = lum(tone(base['cooked']))[outer]; bare = lambda a: np.where(hidden, tone(a)[hidden[..., 0]].mean(0), tone(a))   # the page paints the cut itself
+    grey = lambda a: np.repeat(a[..., None], 3, -1); crop = lambda a, b: a[b[1]:b[3], b[0]:b[2]]; F = [v * FINE // W for v in f]; panels = [('cooked', tone(sharp), [0, 0, W, H]), ('raw', crop(bare(base['raw']), o), o), ('set', crop(bare(closed), o), o), ('done', crop(bare(done), dn), dn)]
     inside = lambda a, fill, m=FACE: np.where(blur(m, 2) > .02, a, fill)   # nothing outside the cut costs bytes
     for k, s in (('light', 'raw'), ('light', 'cooked'), ('gloss', 'raw'), ('gloss', 'cooked')): v = {'light': light, 'gloss': gloss}[k][s] / top[k]; panels.append((k + s.title(), grey(crop(inside(np.sqrt(np.clip(v, 0, 1)), .7 if k == 'light' else .1), F)), f))
     panels += [('fat', grey(crop(inside(FAT, 0), F)), f), ('face', grey(crop(FACE, F)), f)]
@@ -107,7 +107,7 @@ def food(src, dst, name, view):
         k_ = float(smooth(d.TURNS[0], d.TURNS[1], t_)); m_ = lambda v: v['raw'] * (1 - k_) + v['cooked'] * k_; l_ = m_(light_); v = tone(colour(d.LEAN, np.array(float(t_))).ravel() ** (1 + .12 * np.clip(1 - l_, -.3, .8)) * l_ * warm + m_(gloss_) * d.SHINE * float(damp(t_)) * KEY); swatch.append([t_, *(int(round(255 * q)) for q in v)])
     tile = webp(small(still, 640), f'{dst}/{name}-small.webp', 88); X0 = [np.array(s['px']) for s in view['tips']]; deep = [round(float(depth[int(p[1]), int(p[0])]), 3) for p in X0]
     print(name, 'sheet', sheet.shape[:2], size // 1024, 'KB, small', os.path.getsize(f'{dst}/{name}-small.webp') // 1024, 'KB, depth of the sensors', deep, 'top', top)
-    return dict(file=mark, small=tile, size=[WIDE, y], at=at, deep=deep, light=round(top['light'], 3), gloss=round(top['gloss'] * d.SHINE, 3), warm=[round(float(v), 3) for v in warm], turns=d.TURNS, lean=d.LEAN, fat=d.FAT, swatch=swatch, top=round(float(np.where(solid.max(1) > .3)[0].min()) / H, 3), **(dict(extra=d.EXTRA) if 'extra' in at else {}), **(dict(browns=d.BROWNS) if hasattr(d, 'BROWNS') else {}), **(dict(through=d.THROUGH) if hasattr(d, 'THROUGH') else {}), line=d.LINE, still=d.STILL)
+    return dict(file=mark, small=tile, size=[WIDE, y], at=at, deep=deep, light=round(top['light'], 3), gloss=round(top['gloss'] * d.SHINE, 3), warm=[round(float(v), 3) for v in warm], tones=[round(float(np.percentile(young, q)), 3) for q in (12, 88)], turns=d.TURNS, lean=d.LEAN, fat=d.FAT, swatch=swatch, top=round(float(np.where(solid.max(1) > .3)[0].min()) / H, 3), **(dict(extra=d.EXTRA) if 'extra' in at else {}), **(dict(browns=d.BROWNS) if hasattr(d, 'BROWNS') else {}), **(dict(through=d.THROUGH) if hasattr(d, 'THROUGH') else {}), line=d.LINE, still=d.STILL)
 
 
 def window():

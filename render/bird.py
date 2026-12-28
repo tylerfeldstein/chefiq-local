@@ -30,7 +30,7 @@ def breast(s, parts, seed, seams={}, poles=((13, -7),), skin=.13, low=-1.5, unde
     fat = np.where(s.out < thick, np.clip(1 - s.out / thick, 0, 1), np.maximum(.75 * seam, .30 * smooth(.45, .9, streak) * smooth(-.1, .4, n1)) * lean); damp = smooth(-.30, .35, N(.65, 3, 49)); v = (s.X * .3 + s.Z * .95 + .35 * n0) / 1.5 + .4 * n1; stroke = .8 * np.abs((v % 1) * 2 - 1) ** 1.6 * smooth(-.4, .4, N(.35, 2, 48))
     return dict(mask=(fat, extra, rim), brown=.6 * tan, drift=np.clip(.2 * n0 + .3 * n1 + .5 * tone, -1.4, 1.4),
                 raw=(stroke + lean * (.22 * streak + .12 * tone - .15 * gap) + .6 * n1, 1 + lean * (.070 * streak + .075 * tone - .11 * gap) + .12 * n1 + .08 * n0, .36 - .24 * damp + .05 * n1),
-                cooked=(stroke + lean * (.55 * streak + .45 * tone - 1.7 * gap) + .3 * n1 - 2.6 * split, 1 + lean * (.085 * streak + .085 * tone - .24 * gap) + .09 * n1 + .05 * n0 + .02 * n3 - .34 * split, .60 - .26 * damp + .06 * n1))
+                cooked=(stroke + lean * (.55 * streak + .45 * tone - 1.7 * gap) + .3 * n1 - 2.6 * split, 1 + lean * (.135 * streak + .115 * tone - .32 * gap) + .07 * n1 + .05 * n0 + .02 * n3 - .34 * split, .60 - .26 * damp + .06 * n1))
 
 
 def bumps(x, y, z, seed, low, lump=.10, wrinkle=.05, blister=0., pore=.018, gap=.30):
@@ -57,6 +57,9 @@ def pale(Mat, low, skin=((.58, .36, .25), (.74, .54, .41)), blush=(.60, .27, .20
     g = Mat('outside'); p = g.place(); big = g.noise(p, .7, 4, .6); mid = g.noise(p, 2.6, 6, .6, SEEN); fine = g.noise(p, 14., 4, .6, SEEN); at = g.n('SeparateXYZ', i_0=p).node.outputs; high = g.attr('height'); on = g.step(g.add(at[2], g.mul(big, .3)), low, low + .35)
     col = g.mix(g.step(mid, .35, .68), *skin); col = g.mix(g.mul(g.step(big, .42, .62), .55), col, blush); col = g.mix(g.step(high, .6, 2.2, 0., .35), col, (.80, .66, .50))
     return g.set(Base_Color=g.mix(on, g.mix(mid, *meat), col), Roughness=g.add(.34, g.mul(fine, .2)), Coat_Weight=.35, Coat_Roughness=.2, Specular_IOR_Level=.45, Subsurface_Weight=.8, Subsurface_Radius=(1., .5, .3), Subsurface_Scale=.16, Normal=g.bump(g.add(mid, g.mul(fine, .3)), .02, .6))
+
+
+TIGHT = [(.30, (.40, .215, .085)), (.42, (.50, .30, .135)), (.53, (.58, .39, .20)), (.64, (.64, .47, .27)), (.78, (.70, .55, .36))]   # the skin when it has drawn tight: its fat shines through, yellow
 
 
 def cut_skin(g, state, out, tones=ROASTED):

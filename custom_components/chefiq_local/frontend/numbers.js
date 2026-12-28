@@ -137,3 +137,15 @@ export const agree = (cook) => {
   const moved = f.likely - was[1], calm = Math.min((f.late - f.early) / 4, Math.max(900, (f.likely - f.at) / 10));   // a wide range is no reason to keep quiet about an hour
   return { was: was[1], then: was[0], now: f.likely, moved, word: Math.abs(moved) < Math.max(240, calm) ? "steady" : moved > 0 ? "later" : "earlier" };
 };
+
+// ---- one cook against another ----
+// How much sooner than the last time the middle is as warm as it is now, in seconds. Later is less than 0, and null while that cannot be said
+export const versus = (rows, before, cook, last) => {
+  const now = core(rows.at(-1), cook.spot ?? middle(rows)), spot = last.spot ?? middle(before), then = before.find((r) => r[0] >= last.began && (last.out == null || r[0] <= last.out) && core(r, spot) >= now), first = core(rows[0], cook.spot ?? middle(rows));
+  return now == null || first == null || now < first + 15 || !then || cook.seen === false || last.seen === false ? null : then[0] - last.began - (rows.at(-1)[0] - cook.began);
+};
+// How hot the oven was: the middle value of its air, once it had warmed up. null when that was not measured for long enough
+export const oven = (rows, cook) => {
+  const some = rows.filter((r) => r[0] >= cook.began + 900 && r[0] <= (cook.out ?? cook.ended) && known(r[1])).map((r) => r[1]).sort((a, b) => a - b);
+  return some.length < 8 ? null : some[some.length >> 1];
+};

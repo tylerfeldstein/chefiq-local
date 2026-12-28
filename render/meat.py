@@ -2,7 +2,7 @@
 from shapes import *
 import numpy as np
 
-BEEF = [[35, '#6d1f25'], [90, '#7f282f'], [115, '#933338'], [125, '#a34842'], [138, '#a4645d'], [146, '#9b8270'], [150, '#937867'], [160, '#867263'], [176, '#7c6b5f'], [205, '#6e5e53']]
+BEEF = [[35, '#6d1f25'], [90, '#7f282f'], [115, '#95303a'], [125, '#a63f41'], [133, '#ae504c'], [140, '#ad615a'], [147, '#a46d62'], [154, '#956f60'], [163, '#846756'], [178, '#735b4a'], [205, '#5f4c3f']]
 BEEF_FAT = [[35, '#cfb6ac'], [110, '#ccb2a2'], [140, '#c2a78c'], [205, '#b59c78']]
 
 
@@ -32,7 +32,7 @@ def flesh(s, parts, seed, seams={}, cap=None, kernels=(), crust=.11, brown=.25, 
     raw = lean * clear * (.06 * pillow + .04 * fibre + .10 * (1 - line)) + stroke + .5 * fat + .3 * n1 - 2. * rip; cooked = lean * clear * (.05 * pillow + .03 * fibre + .05 * (1 - line)) + stroke + .5 * fat + .4 * n1 + .15 * n2 + torn * (.15 * fibre + .25 * tone - .45 * gap) - 4. * rip
     return dict(mask=(fat, np.zeros_like(fat), rim), shield=shield, brown=tan, drift=np.clip(.12 * n0 + .22 * n1 + .75 * own + .48 * (2 * g['turn'] - 1) + .6 * skin * lean, -1.4, 1.4),
                 raw=(raw, 1 + dark * lean * (.26 * own + clear * (.12 * tone + .07 * line - .04 * (1 - pillow)) + (.035 + .05 * clear) * fibre) + even + lobes * .8 + skin * lean * .10 - .30 * rip, .52 - .30 * damp + .05 * n1),
-                cooked=(cooked, 1 + dark * lean * (.17 * own + (.25 + .75 * clear) * (.095 * tone - .040 * line - .012 * (1 - pillow)) + (.045 + .04 * clear) * fibre + .02 * n3 + torn * (.05 * fibre - .10 * gap)) + even + lobes + .06 * skin * lean - .40 * rip, .58 - .30 * damp + .06 * n1))
+                cooked=(cooked, 1 + dark * lean * (.17 * own + (.35 + .65 * clear) * (.150 * tone - .075 * line - .040 * (1 - pillow)) + (.090 + .08 * clear) * fibre + .035 * n3 + torn * (.07 * fibre - .14 * gap)) + even + lobes + .06 * skin * lean - .40 * rip, .58 - .30 * damp + .06 * n1))
 
 
 def rough(x, y, z, seed, lump=.17, mid=.085, crack=.055, fine=.035):

@@ -24,4 +24,5 @@ side = lambda state, Mat: fresh(Mat, ((.10, .020, .018), (.18, .042, .038), (.26
 rim = lambda g, state, fat: bark(g, state, fat, raw=((.17, .040, .038), (.25, .075, .066)))
 wet = lambda x, y: x * 0
 late = lambda x, y: juice(x, y, 66, -1.4, 3.8, 1.1)
-dress = lambda state, v, out, b: season(b, v, out, 260 if state == 'raw' else 420, 420, 8 if state == 'raw' else 60)
+YOUNG = .45
+dress = lambda state, v, out, b: season(b, v, out, *((260, 420, 8) if state in ('raw', 'set') else (420, 420, 60)))

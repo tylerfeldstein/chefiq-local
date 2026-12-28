@@ -15,5 +15,4 @@ wet = lambda x, y: juice(x, y, 61)
 
 
 def dress(state, v, out, b):
-    tie(b, v, out, STRINGS, state == 'raw')
-    if state != 'raw': season(b, v, out)
+    tie(b, v, out, STRINGS, state in ('raw', 'set')); season(b, v, out, *((420, 300, 6) if state == 'raw' else ()))

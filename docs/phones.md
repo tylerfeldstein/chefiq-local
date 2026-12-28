@@ -47,8 +47,9 @@ The alarm uses the volume of the alarm clock and not the one for ringing, so tur
 
 ## Test the live display on the lock screen
 
-While food cooks, each chosen phone shows a card with the food, its temperature, the time that's left and the air around it. It
-looks about like this:
+While food cooks, each chosen phone shows a card with the food, its temperature, the time that's left and the air around it. If the
+fire dies or a brisket stands still, it says so instead of the time, and later it says how long the food has rested. It looks
+about like this:
 
 <img src="images/lock-screen.svg" width="420" alt="A drawing of the card on a lock screen. The number 1 is the icon, the title is Beef roast, below it stands 25 min left and Air 208 degrees, and 105 degrees is large in the corner. Below that is the same card in red at 126 degrees, where it says Ready.">
 
@@ -70,12 +71,14 @@ newest. When the target is reached the card turns red, and when the cook ends it
 | When | How |
 |---|---|
 | About ten minutes before the end, or 4 °F before it | An ordinary notification |
-| The target is reached | The alarm. It rings through silence on an iPhone, and at alarm volume on Android. Its button **It is out** tells the page, so you don't have to open it. If nobody does anything, it rings again after two and after five minutes. |
+| The target is reached | The alarm. It rings through silence on an iPhone, and at alarm volume on Android. Its button **It is out** tells the page, so you don't have to open it. If nobody does anything, it rings again after two, five and ten minutes. |
+| The fire dies under a brisket or a pork shoulder: the air fell far below what it was, for fifteen minutes | The alarm if you set a target, because this happens at night too. Without a target a notification that an iPhone marks as time-sensitive. |
+| The food has stopped rising while it rests | An ordinary notification |
 | The thermometer wasn't heard for ten minutes while food cooks | A notification that an iPhone marks as time-sensitive |
-| The oven has gone cold, below 120 °F for nine minutes, and the food isn't near its target | The same |
+| The oven has gone cold, below 120 °F for nine minutes, and the food isn't near its target | The same, and for a brisket or a pork shoulder with a target the alarm |
 | The thermometer wasn't heard for ten minutes while food rests | An ordinary notification, because the rest is no longer recorded |
 
-The alarm rings up to three times, because a message can get lost on its way and Home Assistant doesn't learn of it. **It is
+The alarm rings up to four times, because a message can get lost on its way and Home Assistant doesn't learn of it. **It is
 out**, another target, or an air that cools down around the food ends that.
 
 The target has to be reached by two readings in a row, so a single wrong one doesn't ring. If you want something else to happen,

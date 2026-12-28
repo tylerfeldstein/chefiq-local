@@ -21,6 +21,7 @@ def crust(x, y, z):
 
 cut = lambda s: flesh(s, MUSCLES, SEED, SEAMS, marble=.20, fine=.32, crust=.10, brown=.32, dark=1.0, bundle=.15, cap=lambda x, z: .58 * smooth(.0, 1.5, z - .08 * x) * smooth(4.0, 1.6, x))
 CRACKLING = [(.34, (.060, .0170, .0050)), (.45, (.185, .066, .0165)), (.56, (.37, .175, .050)), (.70, (.56, .335, .135))]
+SET, SET_RED, YOUNG = ((.38, .26, .18), (.54, .41, .30)), .55, .45
 side = lambda state, Mat: fresh(Mat, lean=((.38, .20, .17), (.46, .25, .215), (.54, .32, .27)), fat=(.62, .47, .39), cap=.1) if state == 'raw' else crusted(Mat, dark=GOLDEN, fat=CRACKLING, cap=.1, oil=.8, depth=.05)
 GOLDEN = [(.36, (.020, .0085, .0040)), (.45, (.070, .0270, .0100)), (.55, (.150, .0640, .0230)), (.68, (.26, .130, .052))]
 rim = lambda g, state, fat, crust=rim: crust(g, state, fat, raw=((.36, .18, .16), (.46, .25, .22)))

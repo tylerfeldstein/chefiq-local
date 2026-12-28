@@ -1,28 +1,31 @@
 """What can be on a probe. Temperatures are in °F, in the middle of the food.
 
-marks: temperatures that the slider for the alert names. They are a scale to orient by and never an alert of their own. Poultry is marked
-at 165°, which the USDA names as safe.
+marks: temperatures that the slider for the target names. They are a scale to orient by and never an alert of their own.
+rise: how far the middle usually goes on rising while it rests, for as long as nobody knows it better. A food that has one is chosen as it will be
+after resting, and its marks mean that. The others are chosen as they come out, because they have to have been that hot, or stay that hot.
+least: what the USDA names for this food, by which it has to be that hot before it comes out. The page says so below it.
+usual: which mark is suggested, counted from 0.
 span: what the slider covers. slow: a long cook on low heat, which stands still for hours at about 160° while the surface sweats.
 look: how the page draws it.
 """
 
-RED = [("Rare", 120), ("Medium rare", 128), ("Medium", 138), ("Medium well", 148), ("Well done", 158)]
+RED = [("Rare", 125), ("Medium rare", 132), ("Medium", 140), ("Medium well", 150), ("Well done", 160)]   # after resting
 
 FOODS = {
-    "beef-roast": {"name": "Beef roast", "short": "Beef", "look": "roast", "marks": RED, "span": (105, 170)},
-    "steak": {"name": "Steak", "short": "Steak", "look": "steak", "marks": RED, "span": (105, 170)},
-    "brisket": {"name": "Brisket", "short": "Brisket", "look": "brisket", "marks": [("Wrap", 165), ("Slices", 195), ("Falls apart", 203)], "span": (150, 212), "slow": True},
-    "ground": {"name": "Ground meat", "short": "Ground", "look": "ground", "marks": [("Medium", 140), ("Done", 160)], "span": (120, 175)},
-    "turkey": {"name": "Turkey", "short": "Turkey", "look": "turkey", "marks": [("Breast", 165), ("Thigh", 175)], "span": (140, 195)},
-    "chicken": {"name": "Chicken", "short": "Chicken", "look": "chicken", "marks": [("Breast", 165), ("Thigh", 175)], "span": (140, 195)},
-    "pork-loin": {"name": "Pork loin", "short": "Pork", "look": "pork", "marks": [("Pink", 138), ("Medium", 145), ("Well done", 158)], "span": (125, 170)},
-    "pulled-pork": {"name": "Pork shoulder", "short": "Shoulder", "look": "shoulder", "marks": [("Wrap", 165), ("Slices", 190), ("Falls apart", 203)], "span": (150, 212), "slow": True},
-    "ham": {"name": "Ham", "short": "Ham", "look": "ham", "marks": [("Hot", 140), ("Fresh ham", 150)], "span": (110, 170)},
-    "lamb": {"name": "Lamb", "short": "Lamb", "look": "lamb", "marks": RED, "span": (105, 170)},
-    "salmon": {"name": "Salmon", "short": "Salmon", "look": "salmon", "marks": [("Soft", 115), ("Medium", 125), ("Firm", 140)], "span": (100, 155)},
-    "fish": {"name": "White fish", "short": "Fish", "look": "fish", "marks": [("Tender", 130), ("Firm", 142)], "span": (110, 160)},
-    "bread": {"name": "Bread", "short": "Bread", "look": "bread", "marks": [("Soft loaf", 190), ("Crusty loaf", 205)], "span": (170, 212)},
-    "other": {"name": "Quick cook", "short": "Probe", "look": "other", "marks": [], "span": (80, 212)},
+    "beef-roast": {"name": "Beef roast", "short": "Beef", "look": "roast", "marks": RED, "span": (105, 170), "usual": 1, "rise": 10},
+    "steak": {"name": "Steak", "short": "Steak", "look": "steak", "marks": RED, "span": (105, 170), "usual": 1, "rise": 5},
+    "brisket": {"name": "Brisket", "short": "Brisket", "look": "brisket", "marks": [("Wrap", 165), ("Slices", 195), ("Falls apart", 203)], "span": (150, 212), "usual": 2, "slow": True},
+    "ground": {"name": "Ground meat", "short": "Ground", "look": "ground", "marks": [("Medium", 140), ("Done", 160)], "span": (120, 175), "usual": 1, "least": 160},
+    "turkey": {"name": "Turkey", "short": "Turkey", "look": "turkey", "marks": [("Breast", 165), ("Thigh", 175)], "span": (140, 195), "usual": 0, "least": 165},
+    "chicken": {"name": "Chicken", "short": "Chicken", "look": "chicken", "marks": [("Breast", 165), ("Thigh", 175)], "span": (140, 195), "usual": 0, "least": 165},
+    "pork-loin": {"name": "Pork loin", "short": "Pork", "look": "pork", "marks": [("Pink", 140), ("Medium", 148), ("Well done", 160)], "span": (125, 170), "usual": 1, "rise": 8, "least": 145},
+    "pulled-pork": {"name": "Pork shoulder", "short": "Shoulder", "look": "shoulder", "marks": [("Wrap", 165), ("Slices", 190), ("Falls apart", 203)], "span": (150, 212), "usual": 2, "slow": True},
+    "ham": {"name": "Ham", "short": "Ham", "look": "ham", "marks": [("Hot", 140), ("Fresh ham", 150)], "span": (110, 170), "usual": 1},
+    "lamb": {"name": "Lamb", "short": "Lamb", "look": "lamb", "marks": RED, "span": (105, 170), "usual": 1, "rise": 8},
+    "salmon": {"name": "Salmon", "short": "Salmon", "look": "salmon", "marks": [("Soft", 115), ("Medium", 125), ("Firm", 140)], "span": (100, 155), "usual": 1, "rise": 5},
+    "fish": {"name": "White fish", "short": "Fish", "look": "fish", "marks": [("Tender", 130), ("Firm", 142)], "span": (110, 160), "usual": 0, "rise": 4},
+    "bread": {"name": "Bread", "short": "Bread", "look": "bread", "marks": [("Soft loaf", 190), ("Crusty loaf", 205)], "span": (170, 212), "usual": 1},
+    "other": {"name": "Quick cook", "short": "Probe", "look": "other", "marks": [], "span": (80, 212), "usual": 0},
 }
 
 

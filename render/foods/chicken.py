@@ -11,6 +11,7 @@ CRISP = [(.28, (.045, .0110, .0025)), (.40, (.150, .0430, .0080)), (.52, (.330, 
 
 cut = lambda s: breast(s, MUSCLES, SEED, SEAMS, [(12, -7), (14, 3)], .10, LOW, .08, .4, .24)
 crust = lambda x, y, z: bumps(x, y, z, SEED, LOW, .08, .02, .05, .012, .28)
+set_ = lambda Mat: roasted(Mat, LOW, TIGHT, coat=1., meat=((.46, .30, .20), (.62, .47, .33))); YOUNG = .45
 side = lambda state, Mat: pale(Mat, LOW, ((.62, .39, .23), (.78, .58, .39))) if state == 'raw' else roasted(Mat, LOW, CRISP, .0)
 rim = lambda g, state, out: cut_skin(g, state, out, CRISP)
 late = wet = lambda x, y: juice(x, y, 67, -1.9, 3., .8)

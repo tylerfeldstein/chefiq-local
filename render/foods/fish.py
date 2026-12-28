@@ -13,5 +13,6 @@ cut = lambda s: slice_(s, LEAVES, SEED, LOW, .050, .75, .20, .08, (.8, 1.2, .26)
 crust = lambda x, y, z: scales(x, y, z, SEED, LEAVES, .06, .045)
 paint = lambda x, y, z: marks(x, y, z, LEAVES, .05)
 side = lambda state, Mat: upper(Mat, state, ((.36, .30, .25), (.54, .47, .41)), ((.56, .53, .47), (.64, .61, .55)), SILVER, LOW) if state == 'raw' else upper(Mat, state, ((.64, .52, .36), (.76, .67, .52)), ((.70, .62, .48), (.78, .72, .60)), SILVER, LOW, browned=SEARED, coat=.5)
+set_ = lambda Mat: upper(Mat, 'cooked', ((.64, .52, .36), (.76, .67, .52)), ((.70, .62, .48), (.78, .72, .60)), SILVER, LOW, coat=.9); YOUNG = 0.
 rim = lambda g, state, which: edges(g, state, which, SILVER, ((.42, .39, .33), (.54, .51, .45)), [(.30, (.22, .085, .022)), (.45, (.46, .25, .080)), (.62, (.64, .46, .24))])
 late = wet = lambda x, y: juice(x, y, 65, -1.6, 3., .6)

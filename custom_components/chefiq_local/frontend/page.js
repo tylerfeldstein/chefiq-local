@@ -6,13 +6,13 @@
 // settings, food.js draws the photos, chart.js the curves, numbers.js knows every derived number and words.js every word.
 //
 // The files are served from a folder whose name changes with their content, so a browser may keep them for ever.
-import { chart, differs } from "./chart.js";
+import { AIR, chart, differs, tones } from "./chart.js";
 import { ASPECT, NEEDLE, albedo, free, idle, picture } from "./food.js";
 import { manage } from "./manage.js";
-import { agree, air15, core, dips, edge, hope, middle, rate, restState, sensors, trend, whole } from "./numbers.js";
+import { agree, air15, core, dips, edge, hope, middle, oven, rate, restState, sensors, trend, versus, whole } from "./numbers.js";
 import { badge, esc, icon, shape, stageOf } from "./parts.js";
 import { hand, table } from "./table.js";
-import { ago, ahead, between, by, clock, day, degrees, food, goal, inside, language, mark, more, pace, percent, range, shown, shownBy, signature, span, spans, speak, spoken, t, told } from "./words.js";
+import { ago, ahead, between, by, clock, day, degrees, food, goal, inside, language, mark, more, pace, percent, range, shown, shownBy, signature, span, spans, speak, spoken, t, told, vague } from "./words.js";
 import { styles } from "./styles.js";
 
 const PREFIX = "chefiq_local/";
@@ -21,7 +21,11 @@ const GREASY_MS = 600;      // a second touch this soon after a press is the sam
 const OLD = 60, QUIET = 180;   // seconds without a reading: amber, and then the number no longer counts
 const SLOW_MS = 5000;       // an answer that takes longer may never come
 const SILENT_MS = 20000;    // the server speaks every 5 seconds. After this long without a word the connection is gone, whatever it says itself
-const COLOURS = ["#8468e8", "#f573b0", "#35b7e6", "#ffe529"], AIR = "#ee6c10";
+const NEW_MS = 600;         // a panel that just opened takes no presses: the finger that opened it may still tap
+const FRESH = 3 * 86400;    // seconds: so long it is asked how a cook turned out
+const ROOM_TEMPERATURE = [60, 88];   // °F. A probe whose tip and end are both in there lies on the counter
+const MOST = 30;            // °F, like in kitchen.py: what it may rise while it rests, at most
+const CARVED = /^(beef-roast|steak|brisket|turkey|chicken|pork-loin|pulled-pork|ham|lamb)$/;
 const KINDS = ["turned", "basted", "wrapped", "off_heat", "on_heat", "heat"], VERDICTS = ["under", "right", "over"];
 const imagined = (v) => [0, 3, 10, 26].map((d) => v + d);   // the sensors in food that is v in the middle
 
@@ -29,6 +33,8 @@ const face = new FontFace("Commissioner", `url(${new URL("./fonts/commissioner.w
 face.load().then((loaded) => document.fonts.add(loaded), () => {});   // without it the page uses Home Assistant's own font
 
 const word = (stage) => t(`stage.${stage}`);
+const whole1 = (v) => inside(Math.round(shown(v)));   // a whole degree of the unit that is shown
+const plain = (html) => html.replace(/<[^>]*>/g, "").length;
 const big = (v) => (v == null ? "–" : `${degrees(v).slice(0, -1)}<i>°</i>`);
 
 // ---- changing the page where it stands ----
@@ -56,7 +62,7 @@ function patch(old, fresh, held) {
 
 class ChefiqPage extends manage(HTMLElement) {
   trails = {}; foods = []; phones = []; past = []; stations = []; probes = null; cooks = {}; stages = {}; skew = 0;
-  open = null; bar = null; views = {}; read = {}; dark = new Set(["past"]); shown = null;
+  open = null; bar = null; views = {}; read = {}; dark = new Set(["past", "others"]); shown = null;
 
   // What Home Assistant gives a panel. hass comes with every state that changes anywhere, so it must cost nothing
   set hass(hass) { const other = hass.locale !== this.home?.locale; this.home = hass; if (!this.page) this.build(); if (other) this.speak(); this.follow(); }
@@ -141,7 +147,9 @@ class ChefiqPage extends manage(HTMLElement) {
   food(id) { return this.foods.find((f) => f.id === id) ?? { id, name: t("food.other"), short: t("short.other"), look: "other", marks: [], span: [80, 212] }; }
   get warm() { const now = this.time(); return (this.probes ?? []).filter((p) => this.cooks[p.key] || (p.heard && p.core != null && now - p.heard < 600)).sort((a, b) => a.number - b.number); }
   // A cold one that went silent with nothing on it was put away, and that is no trouble
-  get active() { return this.warm.filter((p) => !this.done(p) && (this.cooks[p.key] || !this.quiet(p) || p.core > 90 || p.air > 100)); }
+  get active() { return this.warm.filter((p) => !this.done(p) && !this.idles(p) && (this.cooks[p.key] || !this.quiet(p) || p.core > 90 || p.air > 100)); }
+  // Out of its dock, with nothing on it, and as warm as the kitchen: it waits on the counter
+  idles(p) { const [low, high] = ROOM_TEMPERATURE, within = (v) => v == null || (v >= low && v <= high); return !this.cooks[p.key] && within(p.core) && p.air != null && within(p.air); }
   // The cook that was finished on this probe, while nothing else is on it. New is what it reads after a silence, what is cold, and what is in the heat and much cooler than that food was
   done(p) {
     const c = this.cooks[p.key] ? null : this.past.find((x) => x.probe === p.key); if (!c) return null;
@@ -164,7 +172,7 @@ class ChefiqPage extends manage(HTMLElement) {
     root.addEventListener("pointerdown", (e) => { this.held = e.target.closest?.("[data-do]"); for (const el of [this.page, this.screen]) el.toggleAttribute("data-touch", e.pointerType === "touch"); });
     for (const end of ["pointerup", "pointercancel"]) root.addEventListener(end, () => setTimeout(() => { this.held = null; if (this.late) this.draw(); }, 60));
     root.addEventListener("click", (e) => { const key = e.target.closest("[data-do]"); if (key) { if (key.href && !e.ctrlKey && !e.metaKey) e.preventDefault(); this.held = null; this.keyed = e.detail === 0; this.press(key.dataset); } });   // keyed: by keyboard or screen reader
-    root.addEventListener("input", (e) => { if (e.target.type === "range") { this.open.at = inside(Number(e.target.value)); this.draw(); } else if (e.target.type === "color") { this.open.color = e.target.value.toLowerCase(); this.draw(); } });
+    root.addEventListener("input", (e) => { if (e.target.type === "range") { if (Date.now() - (this.opened ?? 0) < NEW_MS) return this.draw(e.target.value = Math.round(shown(this.open.at))); this.open.at = inside(Number(e.target.value)); this.draw(); } else if (e.target.type === "color") { this.open.color = e.target.value.toLowerCase(); this.draw(); } });
     root.addEventListener("change", (e) => { if (e.target.name === "note") this.review({ note: e.target.value.trim() }); });
     root.addEventListener("keydown", (e) => { for (const el of [this.page, this.screen]) el.removeAttribute("data-touch"); if (e.key === "Escape" && this.open) this.close(); else if (e.key === "Enter" && e.target.dataset?.enter) this.press({ do: e.target.dataset.enter, id: e.target.dataset.id }); else if (e.key === "Tab" && this.open) this.around(e); });
     this.scroller.addEventListener("scroll", () => { this.uncover(); const head = this.wrap.querySelector(".solo > .head"), more = this.wrap.querySelector("[data-k=more]"), past = this.scroller.scrollTop > (head ? head.offsetHeight - 30 : more ? more.offsetTop - this.scroller.offsetTop - 90 : 1e9); if (past !== this.scrolled) { this.scrolled = past; this.draw(); } }, { passive: true });
@@ -183,10 +191,10 @@ class ChefiqPage extends manage(HTMLElement) {
     const lay = (el, html) => { const box = document.createElement("div"); box.innerHTML = html; patch(el, box, this.held); }, o = this.open, far = o?.is === "far";
     this.wide = this.w >= 860 && this.h >= 600;
     for (const el of [this.page, this.screen]) el.classList.toggle("lost", this.lost);
-    this.page.classList.toggle("whole", !!this.whole); this.over.classList.toggle("away", !!this.closing);
+    this.page.classList.toggle("whole", !!this.whole); this.page.classList.toggle("alarm", this.alarmed); this.over.classList.toggle("away", !!this.closing);
     lay(this.top, this.lost && !far ? this.gone() : "");
     lay(this.wrap, this.body()); lay(this.under, this.dock());
-    lay(this.over, this.sheet() + this.toast()); lay(this.screen, far ? this.far() : "");
+    lay(this.over, this.sheet() + (far ? "" : this.toast())); lay(this.screen, far ? this.far() : "");
     this.base.inert = !!o; this.page.style.setProperty("--dock", `${this.under.offsetHeight}px`);
     this.paint(); this.listen();
     const find = (what) => this.root.querySelector(what);
@@ -206,12 +214,12 @@ class ChefiqPage extends manage(HTMLElement) {
   curve(el) {
     const { id, old } = el.dataset, c = old ? this.past.find((x) => x.id === old) : this.cooks[id], p = this.probes.find((x) => x.key === id);
     if (old && !c) return;
-    const rows = old ? this.old(c) : this.trails[id] ?? [], last = !old && c ? this.last(c) : null, view = this.view(old ?? id, c), height = !old && this.wide && this.active.length === 1 ? el.clientHeight : this.w >= 600 && this.h < 600 ? this.scroller.clientHeight - 104 : undefined;   // no higher than what can be seen of it
-    const count = old ? sensors(rows) : p.sensors ?? 4, sign = [rows.length, rows[0]?.[0], rows.at(-1)?.[0], view, [...this.dark], el.clientWidth, height, count, signature(), c?.alert, c?.out, c?.bare, c?.forecast?.at, c?.marks?.length, JSON.stringify(c?.rest ?? 0), last?.id, this.lost, p?.docked].join();
+    const rows = old ? this.old(c) : this.trails[id] ?? [], last = !old && c ? this.last(c) : null, low = !old && this.wide && this.active.length === 1 && (!this.tall || !c), own = this.view(old ?? id, c), view = low && own === "inside" ? "all" : own, height = low ? el.clientHeight : !old && this.wide && this.active.length === 1 ? Math.round(this.h * 0.66) : this.w >= 600 && this.h < 600 ? this.scroller.clientHeight - 104 : undefined;   // no higher than what can be seen of it
+    const count = old ? sensors(rows) : p.sensors ?? 4, sign = [rows.length, rows[0]?.[0], rows.at(-1)?.[0], view, [...this.dark], this.tall, el.clientWidth, height, count, signature(), c?.alert, c?.out, c?.bare, c?.forecast?.at, c?.marks?.length, JSON.stringify(c?.rest ?? 0), last?.id, this.lost, p?.docked].join();
     if (el.drawn === sign || !rows.length) return;
-    chart(el, { rows, sensors: count, spot: c ? c.spot ?? null : null, target: c?.alert ?? null, forecast: old || !c ? null : c.forecast, out: c?.out ?? null, bare: c?.bare ?? null, began: c?.began ?? null, seen: c?.seen ?? true, pulled: c?.pulled ?? null, id: c?.id ?? id, marks: c?.marks ?? [], rest: c?.rest ?? null, said: c?.said ?? [],
+    chart(el, { rows, sensors: count, spot: c ? c.spot ?? null : null, target: c?.alert ?? null, forecast: old || !c || (c.forecast && vague(c.forecast)) ? null : c.forecast, out: c?.out ?? null, bare: c?.bare ?? null, began: c?.began ?? null, seen: c?.seen ?? true, pulled: c?.pulled ?? null, id: c?.id ?? id, marks: c?.marks ?? [], rest: this.slow(c) ? null : c?.rest ?? null, said: c?.said ?? [],
       gaps: old ? (c.gaps ?? []).map(([a, b]) => [c.began + a, c.began + b]) : null, now: old ? rows.at(-1)[0] : this.time(), past: last ? { rows: this.old(last), name: food(this.food(last.food)), day: day(last.began), out: last.out } : null,
-      hidden: this.dark, view: view === "own" ? null : view, live: !old, docked: !old && !!p.docked, stopped: this.lost, height, onread: (row, time, ahead) => this.reading(old ?? id, row, time, ahead), onview: (name) => { this.views[old ?? id] = name ?? "own"; this.draw(); } });
+      hidden: low && c ? this.hidden(c.spot ?? middle(rows), count).add("air") : this.hidden(c?.spot ?? middle(rows), count), view: view === "own" ? null : view, live: !old, docked: !old && !!p.docked, stopped: this.lost, height, low, onread: (row, time, ahead) => this.reading(old ?? id, row, time, ahead), onview: (name) => { this.views[old ?? id] = name ?? "own"; this.draw(); } });
     el.drawn = sign;
   }
   view(key, c) { return this.views[key] ?? (c?.out && !c.ended ? "rest" : "all"); }
@@ -230,15 +238,21 @@ class ChefiqPage extends manage(HTMLElement) {
   body() {
     if (!this.probes) { const why = this.off ? "off" : this.trouble; return why ? `<div class="empty">${this.corner()}<div class="idle" data-host="idle"></div><h1>${t(`${why}.title`)}</h1><p>${t(`${why}.text`)}</p></div>` : ""; }
     const screen = this.managed(); if (screen) return screen;
-    const on = this.active;
+    const on = this.active, rest = () => this.wanted() + this.beside() + this.earlier() + this.links();
     if (!on.length) return this.empty() + this.wanted() + this.earlier() + this.links();
-    if (on.length === 1) return this.solo(on[0]) + this.wanted() + this.beside() + this.earlier() + this.links();
-    if (this.w >= 700) return `<div class="pair-wide" style="--n:${on.length === 2 || this.w < 1100 ? 2 : on.length === 4 ? 2 : 3}">${on.map((p) => this.half(p)).join("")}</div>${this.wanted()}${this.beside()}${this.earlier()}${this.links()}`;
+    if (on.length === 1) return this.solo(on[0]) + rest();
+    if (on.length === 2 && this.w >= 700) return `<div class="pair-wide" style="--n:2">${on.map((p) => this.half(p)).join("")}</div>${this.meal(on)}${rest()}`;
     const p = this.chosen(on), c = this.cooks[p.key], says = this.says(p, c);
-    return `${on.map((x) => this.duo(x)).join("")}<section class="probe" data-k="more" aria-label="${esc(p.name)}"><nav class="which ${on.length > 3 ? "many" : ""}" style="--n:${on.length}" aria-label="${t("which")}">${on.map((x) => this.tab(x, x === p)).join("")}</nav>
-      ${c ? this.scene(p, c) : ""}${says ? `<p class="says">${says}</p>` : ""}${this.facts(p, c)}${this.card(p, c)}</section>${this.wanted()}${this.beside()}${this.earlier()}${this.links()}`;
+    return `<div class="duos" style="--n:${this.w < 700 ? 1 : on.length > 4 && this.w >= 1100 ? 3 : 2}">${on.map((x) => this.duo(x)).join("")}</div>${this.meal(on)}<section class="probe chosen" data-k="more" aria-label="${esc(p.name)}"><nav class="which ${on.length > 3 ? "many" : ""}" style="--n:${on.length}" aria-label="${t("which")}">${on.map((x) => this.tab(x, x === p)).join("")}</nav>
+      ${c ? this.scene(p, c) : ""}${says ? `<p class="says">${says}</p>` : ""}${this.facts(p, c)}${this.card(p, c)}</section>${rest()}`;
   }
-  beside() { const free = this.warm.filter((p) => this.done(p)); return free.length ? `<div class="card" data-k="beside"><ul class="probes">${free.map((p) => this.spare(p)).join("")}</ul></div>` : ""; }
+  // Several dishes for one table: which one is ready first, and how long the others take after it
+  meal(on) {
+    const now = this.time(), list = on.map((p) => ({ p, c: this.cooks[p.key] })).filter(({ c }) => c && !c.out && c.forecast && !c.forecast.rough && !vague(c.forecast) && c.forecast.likely > now).sort((a, b) => a.c.forecast.likely - b.c.forecast.likely);
+    if (list.length < 2) return "";
+    const [first, ...others] = list; return `<p class="meal" data-k="meal">${t("meal.first", { food: esc(this.name(first.p, true)), clock: clock(300 * Math.round(first.c.forecast.likely / 300)) })} ${others.map(({ p, c }) => { const by = c.forecast.likely - first.c.forecast.likely; return t(by < 300 ? "meal.same" : "meal.then", { food: esc(this.name(p, true)), span: span(300 * Math.round(by / 300)) }); }).join(" ")}</p>`;
+  }
+  beside() { const free = this.warm.filter((p) => this.done(p) || this.idles(p)); return free.length ? `<div class="card" data-k="beside"><ul class="probes">${free.map((p) => this.spare(p)).join("")}</ul></div>` : ""; }
   chosen(on) { return on.find((x) => x.key === this.shown) ?? on[0]; }
   // While the cards are scrolled away, this says whose turn it is
   tab(p, on) {
@@ -248,10 +262,13 @@ class ChefiqPage extends manage(HTMLElement) {
   name(p, short) { const c = this.cooks[p.key]; return !c || c.food === "other" ? p.name : food(this.food(c.food), short); }
 
   solo(p) {
-    const c = this.cooks[p.key], stage = this.stage(p, c);
-    return `<section class="probe solo ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)} ${c ? "" : "asks"}" data-k="${p.key}" aria-label="${esc(this.spoken(p, c))}">${this.strip(p, c, true)}${this.head(p, c)}${c ? this.scene(p, c) + this.facts(p, c) : `${this.facts(p, c)}`}
+    const c = this.cooks[p.key], stage = this.stage(p, c), strip = this.strip(p, c, true);
+    return `${this.wide ? "" : strip}<section class="probe solo ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)} ${c ? "" : "asks"} ${this.tall ? "tall" : ""}" data-k="${p.key}" aria-label="${esc(this.spoken(p, c))}">${this.wide ? strip : ""}${this.head(p, c)}${c ? this.scene(p, c) + this.facts(p, c) : `${this.facts(p, c)}`}
       ${c && this.still ? this.keys(p, c) : ""}${c ? "" : `<div class="card what" data-k="what"><h2>${t("what")}</h2>${this.dishes(p)}</div>`}${this.card(p, c)}</section>`;
   }
+  // The one probe on the page has to come out: then the red goes up to the edge of the screen
+  get alarmed() { const on = this.probes && !this.managing ? this.active : []; return on.length === 1 && !this.wide && this.stage(on[0], this.cooks[on[0].key]) === "reached"; }
+  slow(c) { return !!(c && this.food(c.food).slow); }
   stale(p, c) { return (p.docked || this.quiet(p)) && !c?.bare ? "stale" : ""; }
   half(p) {
     const c = this.cooks[p.key], stage = this.stage(p, c);
@@ -260,58 +277,74 @@ class ChefiqPage extends manage(HTMLElement) {
   asks(p) { return `<button class="key" data-do="is" data-id="${p.key}" data-on="other">${t("quick")}</button><button class="key red" data-do="what" data-id="${p.key}">${t("choose")}</button>`; }
   // One of several on a phone: what has to be seen without scrolling, and its own keys. A tap on it opens the rest below
   duo(p) {
-    const c = this.cooks[p.key], stage = this.stage(p, c), row = this.rows(p, c).at(-1);
-    return `<section class="duo ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)}" data-k="${p.key}" aria-label="${esc(`${p.name}, ${this.name(p)}`)}">${this.strip(p, c, p === this.active[0])}${c ? `<div class="thumb">${this.photo({ look: this.food(c.food).look, tips: (row ?? [0, 0, ...p.tips]).slice(2, 6), air: row?.[1] ?? p.air, spot: c.spot ?? middle(this.rows(p, c)), probe: p.color, small: true, grey: stage === "quiet" })}</div>` : ""}
+    const c = this.cooks[p.key], stage = this.stage(p, c);
+    return `<section class="duo ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)}" data-k="${p.key}" aria-label="${esc(`${p.name}, ${this.name(p)}`)}">${this.strip(p, c, p === this.active[0], true)}
       <button class="look" data-do="which" data-id="${p.key}" data-on="look" aria-label="${esc(`${this.spoken(p, c)} ${t("show_curves")}`)}">${this.temp(p, c)}${this.row(p, c, true)}</button><div class="keys" style="--cols:${c ? this.cols(c) : "1fr 1fr"}">${c ? this.main(p, c) : this.asks(p)}</div></section>`;
   }
-
   // The first one on the page has the key that opens Home Assistant's side bar, where that is hidden
   get drawer() { const { dockedSidebar, kioskMode, auth } = this.home; return (this.slim || dockedSidebar === "always_hidden") && !kioskMode && !auth?.external?.config?.hasSidebar; }
   drawerKey() { return this.drawer ? `<button class="round" data-do="drawer" aria-label="${t("drawer")}">${icon("menu")}</button>` : ""; }
   corner() { return `<div class="corner">${this.drawerKey()}${this.menu?.manage && this.probes ? `<button class="round" data-do="go" data-id="settings" aria-label="${t("settings")}">${icon("tune")}</button>` : ""}</div>`; }
-  strip(p, c, first) {
-    const age = this.age(p), key = first ? this.drawerKey() : "", mini = this.scrolled && !this.wide && this.active.length === 1;
-    const old = age > OLD, says = age == null || this.quiet(p) ? "" : `<span class="age ${old ? "old" : ""}">${old ? t("heard", { ago: ago(age) }) : age < 20 ? t("just_now") : t("seconds_ago", { n: 10 * Math.round(age / 10) })}</span>`;
-    return `<header class="strip ${key ? "back" : ""}">${key}<button class="name" data-do="what" data-id="${p.key}" aria-label="${esc(c ? t("change_what", { probe: p.name, food: this.name(p) }) : t("say_what", { probe: p.name }))}">${badge(p)}<b>${esc(this.name(p))}</b>${icon("down", 18)}</button>
+  strip(p, c, first, several) {
+    const age = this.age(p), key = first ? this.drawerKey() : "", mini = this.scrolled && !this.wide && this.active.length === 1, away = age == null || this.quiet(p) || p.docked;
+    // Readings come every few seconds. That is only worth a word when they do not
+    const says = !away && age > OLD ? `<span class="age old">${t("heard", { ago: ago(age) })}</span>` : several && !away && p.air != null && !c?.out ? `<span class="age">${t("air")} <b>${degrees(p.air)}</b></span>` : "";
+    return `<header class="strip ${key ? "back" : ""} ${this.stage(p, c) === "reached" ? "reached" : ""}" data-k="strip">${key}<button class="name" data-do="what" data-id="${p.key}" aria-label="${esc(c ? t("change_what", { probe: p.name, food: this.name(p) }) : t("say_what", { probe: p.name }))}">${badge(p)}<b>${esc(this.name(p))}</b>${icon("down", 18)}</button>
       ${mini && !(p.docked && !c?.bare) ? `<span class="mini" data-k="mini">${degrees(c?.bare ? c.peak : p.core)}</span>` : says}<button class="round" data-do="far" data-on="${p.key}" aria-label="${t("far.open")}">${icon("large", 24)}</button></header>`;
   }
   temp(p, c) { const v = c?.bare ? c.peak : p.core; return v == null && p.docked ? "" : `<div class="temp ${degrees(v ?? 0).length > 3 ? "long" : ""}">${big(v)}${c?.bare ? `<small>${t("highest")}</small>` : ""}</div>`; }
   head(p, c) { const says = this.says(p, c); return `<div class="head">${this.temp(p, c)}${this.row(p, c)}${says ? `<p class="says">${says}</p>` : ""}</div>`; }
 
-  // Left what comes next: the time, the action, or how far it rose. Right the target and the stage
-  row(p, c, plain) {
-    const now = this.time(), stage = this.stage(p, c), f = c?.forecast, what = `<span>${shape(stage)}${word(stage)}</span>`, tag = plain ? "div" : "button", press = plain ? "" : `data-do="target" data-id="${p.key}"`;
-    const left = (b, sub, kind = "") => `<div class="left"><b class="${kind}">${b}</b><span>${sub}</span></div>`, over = c?.alert != null && p.core >= c.alert, aim = c?.alert != null && goal(c.alert);
-    const target = c?.alert != null ? `<${tag} class="goal" ${press} aria-label="${t("target.now", { goal: aim, stage: word(stage) })}"><b>${over || stage === "reached" ? aim : t("to_goal", { goal: aim })}</b>${stage === "reached" ? `<span>${t("is_target")}</span>` : what}</${tag}>` : c ? `<${tag} class="goal" ${press}><b class="word">${t("no_target")}</b>${what}</${tag}>` : "";
-    const rises = p.rate == null ? left(t("measuring"), t("pace_soon"), "wide") : left(pace(p.rate), t("in_10"));
-    if (stage === "quiet") return `<div class="row">${left(p.heard ? ago(this.age(p)) : t("stage.quiet"), c?.out ? t("closer") : t("last_heard", { when: p.heard ? clock(p.heard) : t("never") }), "amber wide")}${c?.out ? `<div class="goal"><b class="word">${t("out_for", { span: span(now - c.out) })}</b>${what}</div>` : target || `<div class="goal"><b class="word">${t("stage.quiet")}</b><span>${shape("quiet")}${t("out_of_reach")}</span></div>`}</div>`;
-    if (stage === "docked") return `<div class="row">${left(word("docked"), p.battery == null ? "" : t("battery.at", { n: percent(p.battery) }), "wide")}${c?.out ? `<div class="goal"><b class="word">${t("out_for", { span: span(now - c.out) })}</b></div>` : aim ? target.replace(what, `<span>${t("target")}</span>`) : ""}</div>`;
-    if (!c) return `<div class="row">${rises}</div>`;
+  // Left what a chef does next or waits for, right what it is measured against
+  row(p, c, small) {
+    const now = this.time(), stage = this.stage(p, c), f = c?.forecast, tag = small ? "div" : "button", press = small ? "" : `data-do="target" data-id="${p.key}"`, foods = c && this.food(c.food);
+    const left = (b, sub, kind = "") => `<div class="left"><b class="${kind}" style="--l:${plain(b)}">${b}</b><span>${sub}</span></div>`, over = c?.alert != null && p.core >= c.alert, aim = c?.alert != null && goal(c.alert);
+    const right = (b, sub, kind = "") => `<div class="goal"><b class="${kind}">${b}</b><span>${sub}</span></div>`, state = shape(stage) + word(stage);
+    const target = c?.alert != null ? `<${tag} class="goal" ${press} aria-label="${t("target.now", { goal: aim, stage: word(stage) })}"><b>${over || stage === "reached" ? aim : t("to_goal", { goal: aim })}</b><span>${stage === "soon" ? state : c.plate != null ? t("on_plate", { goal: goal(c.plate) }) : t(stage === "reached" ? "is_target" : "target")}</span></${tag}>` : c && !small ? `<${tag} class="goal" ${press}><b class="word">${t("no_target")}</b><span>${t("set_target")}</span></${tag}>` : "";
+    const pacing = p.rate == null ? left(t("measuring"), t("pace_soon"), "wide") : left(pace(p.rate), t("in_10"));
+    if (stage === "quiet") return `<div class="row">${left(p.heard ? ago(this.age(p)) : t("stage.quiet"), c?.out ? t("closer") : t("last_heard", { when: p.heard ? clock(p.heard) : t("never") }), "amber")}${c?.out ? right(t("out_for", { span: span(now - c.out) }), state, "word") : target || right(t("stage.quiet"), shape("quiet") + t("out_of_reach"), "word")}</div>`;
+    if (stage === "docked") return `<div class="row">${left(word("docked"), p.battery == null ? "" : t("battery.at", { n: percent(p.battery) }), "wide")}${c?.out ? right(t("out_for", { span: span(now - c.out) }), "", "word") : target}</div>`;
+    if (!c) return `<div class="row">${pacing}</div>`;
     if (c.out) {
-      const rest = now - c.out > 180 ? restState(this.rows(p, c), c, now) : null, x = c.bare ? null : hope(c.rest, rest), up = c.pulled == null ? null : c.bare ? c.peak - c.pulled : p.core == null ? null : p.core - c.pulled;
-      return `<div class="row">${up == null ? left(t("stage.resting"), t("since", { clock: clock(c.out) })) : left(more(up, 1), plain && x ? `${t("since_out_top", { range: range(x.low, x.high) })}${this.summit(c, x)}` : t("since_out", { degrees: degrees(c.pulled) }))}<div class="goal"><b class="word">${now - c.out < 60 ? t("just_out") : t(c.bare ? "rested_for" : "resting_for", { span: span((c.bare ?? now) - c.out) })}</b>${c.bare ? `<span>${shape("bare")}${word("bare")}</span>` : rest?.state ? `<span>${shape(rest.state)}${t(`rest.${rest.state}`)}</span>` : what}</div></div>`;
+      const rest = now - c.out > 180 ? restState(this.rows(p, c), c, now) : null, up = c.pulled == null ? null : c.bare ? c.peak - c.pulled : p.core == null ? null : p.core - c.pulled;
+      const does = c.bare ? t("stage.bare") : rest?.state === "past" ? t("rest.past") : rest?.state === "top" ? t(this.carves(c, rest.highest) ? "rest.carve" : "rest.top") : t(now - c.out < 60 ? "just_out" : "rest.rising");
+      return `<div class="row">${left(does, up == null ? t("since", { clock: clock(c.out) }) : t("since_out", { more: more(up), degrees: degrees(c.pulled) }), "wide")}${right(span((c.bare ?? now) - c.out), t(c.bare ? "rested" : "out_since"), "time")}</div>`;
     }
-    if (stage === "reached") return `<div class="row">${left(word("reached"), this.quiet(p) ? t("last_heard", { when: ago(this.age(p)) }) : t("it_reached", { goal: aim }), word("reached").length > 11 ? "wide" : "")}${target}</div>`;
-    if (c.alert == null) return `<div class="row">${rises}${target}</div>`;
+    if (stage === "reached") { const waits = this.waits(c); return `<div class="row">${left(word("reached"), this.quiet(p) ? t("last_heard", { when: ago(this.age(p)) }) : waits > 90 ? t("reached_ago", { goal: aim, span: span(waits) }) : t("it_reached", { goal: aim }), "wide")}${target}</div>`; }
+    if (stage === "going") return `<div class="row">${left(word("going"), t("going.air", { air: degrees(p.air), was: degrees(c.going.was) }), "wide amber")}${target}</div>`;
+    if (c.alert == null) return `<div class="row">${c.stalled ? left(t("stalled_for", { span: span(now - (c.still ?? now)) }), t("stall_long"), "wide") : pacing}${target}</div>`;
     if (over) return `<div class="row">${left(t("reached_goal", { goal: aim }), t("one_more"), "wide")}${target}</div>`;
+    if (stage === "stalled") return `<div class="row">${left(t("stalled_for", { span: span(now - (c.still ?? now)) }), t("stall_long"), "wide")}${target}</div>`;
     if (f && f.late - now < 60) return `<div class="row">${left(t("any_moment"), t("almost", { goal: aim }), "wide")}${target}</div>`;
-    if (!f) return `<div class="row">${stage === "stalled" ? left(word("stalled"), t("stall_long"), "wide") : left(t("warming"), t("time_soon"), "wide")}${target}</div>`;
-    const ready = t("ready", { when: between(f.early, f.late) });
-    return `<div class="row">${f.rough || f.likely - now < 60 ? left(spans(f.early - now, f.late - now), ready, "wide") : left(ahead(f.likely - now), ready)}${target}</div>`;
+    if (!f) return `<div class="row">${this.cool(p, c) ? left(t("not_hot"), t("not_hot.air", { air: degrees(p.air) }), "wide amber") : p.rate > 1 && now - c.began > 2700 ? pacing : left(t("warming"), t("time_soon"), "wide")}${target}</div>`;
+    // Hours ahead nobody knows the time. Then the earliest moment is what somebody can plan with
+    if (vague(f)) return `<div class="row">${left(t("not_before", { clock: clock(900 * Math.floor(f.early / 900)) }), t("time_closer"), "wide")}${target}</div>`;
+    return `<div class="row">${f.rough || f.likely - now < 60 ? left(spans(f.early - now, f.late - now), t("ready", { when: between(f.early, f.late) }), "wide") : left(ahead(f.likely - now), t("ready", { when: between(f.early, f.late) }))}${target}</div>`;
   }
+  // The air cannot bring it there: it is no warmer than the target, and it had time to become so
+  cool(p, c) { return !c.out && c.alert != null && p.air != null && p.air <= c.alert && this.time() - c.began > 1500; }
+  carves(c, top) { const { least } = this.food(c.food); return CARVED.test(c.food) && (least == null || top >= least); }
+  // For how long it has been ready
+  waits(c) { const first = (this.trails[c.probe] ?? []).findLast((r) => r[0] >= c.began && core(r, c.spot) < c.alert); return first ? this.time() - first[0] : 0; }
   // When that will be, as fine as anybody can know it
-  summit(c, x) { const at = 300 * Math.round((c.out + x.after) / 300); return at > this.time() ? ` ${t("about", { what: clock(at) })}` : ""; }
+  summit(c, x) { const at = 300 * Math.round((c.out + x.after) / 300); return at > this.time() ? `, ${t("about", { what: clock(at) })}` : ""; }
   // One line more, only when there is something that a chef has to know
   says(p, c) {
-    if (!c || this.quiet(p)) return "";
+    if (!c) return "";
+    const f = c.forecast, now = this.time();
+    if (this.quiet(p) && !c.bare) {   // what was known still helps, and foil is what holds the signal back most often
+      const said = f && c.alert != null && !c.out && c.stage !== "reached" && !vague(f) && f.late > now ? t("says.as_of", { when: between(f.early, f.late), clock: clock(p.heard) }) : "", foil = !c.out && c.marks?.findLast((m) => m.kind === "wrapped") ? t("says.foil") : "";
+      return [said, foil].filter(Boolean).join(" ");
+    }
     if (c.bare) return t("says.bare"); if (p.docked) return t("says.docked");
     if (c.out && c.by_itself) return `${t("says.by_itself", { clock: clock(c.out) })}<button data-do="back" data-id="${p.key}">${t("not_out")}</button>`;
-    if (p.missing?.length) return t("says.missing", { list: p.missing.join(", "), n: p.missing.length });
-    const rest = c.forecast?.rest; if (rest) return t("after_rest", { range: range(rest.low, rest.high) });
-    if (!c.out && c.alert != null && c.stage !== "reached" && p.air != null && p.air <= c.alert && this.time() - c.began > 2700) return t("says.cool", { air: degrees(p.air), goal: goal(c.alert) });
+    if (p.missing?.length) return t("says.missing", { list: p.missing.map((n) => t(`spot.${n - 1}`)).join(", "), n: p.missing.length });
+    if (c.out) { const x = this.slow(c) ? null : hope(c.rest, restState(this.rows(p, c), c, now)); return x ? t("says.top", { range: range(x.low, x.high), when: this.summit(c, x) }) : ""; }
+    if (c.stage === "reached") return !this.slow(c) && c.rise >= 2 ? t("says.rises", { goal: goal(whole1(Math.max(c.plate ?? 0, (p.core ?? c.alert) + c.rise))) }) : "";
+    if (c.going) return t("says.going", { clock: clock(c.going.since) });
+    if (f?.rest && c.alert != null && !f.rough && !vague(f) && !this.slow(c) && f.late - now >= 60) return `${t("says.table", { clock: clock(300 * Math.round((f.likely + f.rest.after) / 300)) })}${c.plate == null && c.rise >= 2 ? ` ${t("after_rest", { range: range(f.rest.low, f.rest.high) })}` : ""}`;
     return "";
   }
-
   // ---- the photo ----
   photo(shows, k = "") { return `<div class="food" data-host="picture" data-k="photo ${k}" data-shows="${esc(JSON.stringify({ ...shows, tips: shows.tips?.map((v) => (v == null ? null : Math.round(v * 2) / 2)), most: shows.most && { tips: shows.most.tips.map((v) => (v == null ? null : Math.round(v))), air: shows.most.air == null ? null : Math.round(shows.most.air / 5) * 5 }, air: shows.air == null ? null : Math.round(shows.air / 5) * 5 }))}"></div>`; }
   // The hottest that every sensor has been until then: meat stays cooked while it cools
@@ -326,44 +359,47 @@ class ChefiqPage extends manage(HTMLElement) {
   // The numbers stand on the needle where the sensors are. Every other one hangs below it, so that they never touch. A sensor that says it has no
   // reading stands there empty
   stand(shows, row, spot, base, when, k, missing = []) {
-    const at = ([x, y]) => `left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%`, place = (v, xy, i, name, colour, was) => {
-      const none = missing.includes(i + 1), side = `${i % 2 ? "under" : "up"} ${i === spot ? "core" : ""} ${none ? "blank" : ""}`;
+    const dyes = tones(spot), at = ([x, y]) => `left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%`, place = (v, xy, i, colour, was) => {
+      const none = missing.includes(i + 1), side = `${i % 2 ? "under" : "up"} ${i === spot ? "core" : i === 4 ? "aired" : ""} ${none ? "blank" : ""}`;
       if (v == null && !none) return "";
-      return `<i class="dot ${side}" style="${at(xy)};--c:${colour}">${name}</i><span class="value ${side}" style="${at(xy)}">${none ? t("no_reading") : `${i === 4 ? degrees(v) : degrees(v, 1)}${was != null ? `<small>${more(v - was)}</small>` : i === 4 ? `<small>${t("air.small")}</small>` : ""}`}</span>`; };
-    const values = row ? [0, 1, 2, 3].map((i) => place(row[2 + i], NEEDLE.tips[i], i, i + 1, COLOURS[i], base?.[2 + i])).join("") + place(row[1], NEEDLE.air, 4, "", AIR) : "";
+      return `<i class="dot ${side}" style="${at(xy)};--c:${colour}"></i><span class="value ${side}" style="${at(xy)}">${none ? t("no_reading") : `${i === 4 ? degrees(v) : degrees(v, i === spot ? 1 : 0)}${was != null ? `<small>${more(v - was)}</small>` : i === 4 ? `<small>${t("air.small")}</small>` : ""}`}</span>`; };
+    const values = row ? [0, 1, 2, 3].map((i) => place(row[2 + i], NEEDLE.tips[i], i, dyes[i], base?.[2 + i])).join("") + place(row[1], NEEDLE.air, 4, AIR) : "";
     return `<div class="scene" data-k="scene ${k}"><div class="frame">${this.photo(shows, k)}<div class="marks-on" aria-hidden="true" data-k="values">${shows.probe == null ? "" : values}</div>${when}</div></div>`;
   }
 
   facts(p, c) {
-    const rows = this.rows(p, c), now = this.time(), list = [], add = (b, sub) => list.push(`<li><b>${b}</b><span>${sub}</span></li>`);
+    const rows = this.rows(p, c), now = this.time(), list = [], add = (b, sub, kind = "") => list.push(`<li class="${kind}"><b>${b}</b><span>${sub}</span></li>`);
     if (c?.out) {
-      const rest = restState(rows, c, now), x = c.bare ? null : hope(c.rest, rest);
-      add(degrees(rest?.highest ?? c.peak, 1), t(rest && !rest.heardAll ? "highest_heard" : "highest"));
-      if (x) add(range(x.low, x.high), `${t("expected_top")}${this.summit(c, x)}`);
+      const rest = restState(rows, c, now);
+      if ((rest?.highest ?? c.peak) - (p.core ?? 0) >= 0.5 || c.bare) add(degrees(rest?.highest ?? c.peak, 1), t(rest && !rest.heardAll ? "highest_heard" : "highest"));
+      if (c.pulled != null) add(degrees(c.pulled), t("came_out_at"));
       if (!c.bare && p.air != null) add(degrees(p.air), t(this.quiet(p) ? "air_then" : "air.small")); else add(clock(c.out), t("came_out"));
     } else if (p.docked || this.quiet(p)) {   // what it did when it was last heard says nothing about now
-      if (c) add(span(now - c.began), t("in_heat"));
       if (p.air != null) add(degrees(p.air), t("air_then"));
-      if (p.battery != null) add(percent(p.battery), t("battery"));
+      if (c) add(span(now - c.began), t("in_heat"));
+      if (p.battery <= 20) add(percent(p.battery), t("battery"), "low");
     } else {
       const r = rate(rows, c?.spot) ?? p.rate, how = trend(rows, c?.spot), e = edge(rows, c?.spot);
-      if (c?.alert != null && r != null) add(pace(r), how && how !== "steady" ? t(`in_10.${how}`) : t("in_10")); else if (e) add(degrees(e.value), t("at_outside"));
       if (p.air != null) add(degrees(p.air), t("air.small"));
+      if (c?.alert != null && r != null) add(pace(r), how && how !== "steady" ? t(`in_10.${how}`) : t("in_10")); else if (e) add(degrees(e.value), t("at_outside"));
       const since = c?.began ?? p.began; if (since) add(now - since < 30 ? t("span.min", { m: 0 }) : span(now - since), t((c ?? p).seen ? "in_heat" : "measured"));
     }
     return list.length ? `<ul class="facts">${list.join("")}</ul>` : "";
   }
-
   // ---- the curves ----
   card(p, c) {
     if (!(this.trails[p.key]?.length > 1)) return `<section class="card curve" data-k="curve ${p.key}"><p class="nothing">${t("curve_soon")}</p></section>`;
-    return `<section class="card curve" data-k="curve ${p.key}" aria-label="${t("curves")}">${this.chips(c, p.sensors ?? 4)}<div class="chart" data-host="chart" data-id="${p.key}" data-k="chart ${p.key}"></div>${c ? this.tabs(p.key, c) : ""}${c && this.last(c) ? `<div class="chips">${this.chip("past", t("last_time"), "#c9c9c4")}</div>` : ""}${this.deeper(p, c)}</section>`;
+    const low = this.wide && this.active.length === 1 && c;   // on a large screen the curves lie low below number and photo, until somebody wants more of them
+    return `<section class="card curve" data-k="curve ${p.key}" aria-label="${t("curves")}">${this.chips(c, p.sensors ?? 4, low)}<div class="chart" data-host="chart" data-id="${p.key}" data-k="chart ${p.key}"></div>${c && !(low && !this.tall) ? this.tabs(p.key, c) + this.deeper(p, c) : ""}</section>`;
   }
-  chip(id, name, colour, long = name) { return `<button class="chip" data-do="line" data-id="${id}" aria-pressed="${!this.dark.has(/^\d$/.test(id) ? Number(id) : id)}" aria-label="${long}" style="--c:${colour}"><i></i><span>${name}</span></button>`; }
-  // Above the curve, in one line: what each colour is. While a moment is read, the chart puts its values there
-  chips(c, count) {
-    return `<div class="chips" role="group" aria-label="${t("lines")}">${this.chip("air", t("air"), AIR)}${c?.alert != null ? this.chip("goal", t("target"), "var(--lit)") : ""}${COLOURS.slice(0, count).map((x, i) => (count > 1 ? this.chip(i, i + 1, x, t("sensor", { n: i + 1 })) : this.chip(i, t("middle"), x))).join("")}</div>`;
+  chip(id, name, colour) { return `<button class="chip" data-do="line" data-id="${id}" aria-pressed="${!this.dark.has(id)}" style="--c:${colour}"><i></i><span>${name}</span></button>`; }
+  // The middle, the air and the target are always there. What else somebody wants to see is switched on here
+  chips(c, count, low) {
+    const last = c && !c.ended ? this.last(c) : null;
+    return `<div class="chips" role="group" aria-label="${t("lines")}" data-k="chips">${count > 1 ? this.chip("others", t("all_sensors", { n: count }), "#c2935a") : ""}${last ? this.chip("past", t("last_time.of", { day: day(last.began) }), "#c9c9c4") : ""}${low ? `<button class="chip more" data-do="tall">${t(this.tall ? "curves.less" : "curves.more")}</button>` : ""}</div>`;
   }
+  // The lines that are not drawn
+  hidden(spot, count) { const off = new Set(this.dark.has("past") ? ["past"] : []); if (this.dark.has("others")) for (let i = 0; i < count; i++) if (i !== spot) off.add(i); return off; }
   tabs(key, c, ended) {
     const list = ended ? ["all", ...(c.out ? ["rest"] : []), "inside"] : [...(c?.out ? ["rest"] : []), "all", "60", "20", "inside"], view = this.view(key, c), rows = ended ? this.old(c) : this.trails[key] ?? [];
     return `<div class="tabs" role="group" aria-label="${t("views")}">${list.filter((id) => id !== "inside" || sensors(rows) > 1).map((id) => `<button class="key" data-do="view" data-id="${key}" data-on="${id}" aria-pressed="${id === view}" ${id !== view && !differs(id, { rows, began: c?.began, now: this.time() }) ? "disabled" : ""}>${t(`view.${id}`)}</button>`).join("")}</div>`;
@@ -371,21 +407,22 @@ class ChefiqPage extends manage(HTMLElement) {
   // What a chef asks next: how even it is, how steady the oven, and whether the time can be trusted
   deeper(p, c) {
     if (!c) return "";
-    const rows = this.rows(p, c), e = c.out ? null : edge(rows, c.spot), air = c.out ? null : air15(rows), move = c.out ? null : agree(c), dipped = c.out ? [] : dips(rows, { from: c.began }), list = [], add = (b, sub) => list.push(`<li><b>${b}</b><span>${sub}</span></li>`);
+    const rows = this.rows(p, c), e = c.out ? null : edge(rows, c.spot), air = c.out ? null : air15(rows), move = c.out ? null : agree(c), last = c.out ? null : this.last(c), against = last && versus(rows, this.old(last), c, last), dipped = c.out ? [] : dips(rows, { from: c.began }), list = [], add = (b, sub) => list.push(`<li><b>${b}</b><span>${sub}</span></li>`);
     if (e) add(more(e.more), t(e.more < 0 ? "outside_cooler" : "outside_middle"));
     if (air) add(degrees(air.average), shownBy(air.swing) < 1 ? t("air_steady") : t("air_swings", { by: by(air.swing) }));
-    if (move) add(move.word === "steady" ? t("unchanged") : t(`moved.${move.word}`, { span: span(move.moved) }), t("ready_against", { clock: clock(move.then) }));
+    if (move && move.word !== "steady") add(t(`moved.${move.word}`, { span: span(move.moved) }), t("ready_against", { clock: clock(move.then) }));
+    if (against != null) add(Math.abs(against) < 180 ? t("same_as") : t(against > 0 ? "ahead_of" : "behind_of", { span: span(Math.abs(against)) }), t("than_on", { day: day(last.began) }));
     if (dipped.length) add(t("times", { n: dipped.length }), t("air_dipped", { clock: clock(dipped.at(-1).at) }));
     return list.length ? `<ul class="facts deeper">${list.join("")}</ul>` : "";
   }
 
   // ---- the keys ----
   main(p, c, tag = "") {
-    const who = this.active.length > 1 ? `, ${p.name}, ${this.name(p)}` : "", key = (what, name, kind = "", mark = "") => `<button class="key ${kind}" data-do="${what}" data-id="${p.key}" ${who ? `aria-label="${esc(name + who)}"` : ""}>${mark}${name}</button>`, target = key("target", c.alert == null ? t("set_target") : t("target.at", { goal: goal(c.alert) }), c.alert == null && c.food !== "other" && this.active.length === 1 ? "red" : "");
+    const who = this.active.length > 1 ? `, ${p.name}, ${this.name(p)}` : "", key = (what, name, kind = "", mark = "") => `<button class="key ${kind}" data-do="${what}" data-id="${p.key}" ${who ? `aria-label="${esc(name + who)}"` : ""}>${mark}${name}</button>`, target = key("target", t(c.alert == null ? "set_target" : "target"));
     // Finish stands apart, and never where "It is out" was: a second touch there only opens the note
-    if (c.out) return key("end", t("finish"), c.bare ? "red" : "", tag) + key("back", t("back_in"), "apart") + key("note", t("note"));
+    if (c.out) return key("end", t("finish"), c.bare ? "white" : "", tag) + key("back", t("back_in"), "apart") + key("note", t("note"));
     if (c.stage === "reached") return target + key("note", t("note")) + key("out", t("is_out"), "white", tag);
-    return target + key("note", t("note")) + key("out", t("is_out"), c.stage === "soon" ? "red" : "", tag);
+    return target + key("note", t("note")) + key("out", t("is_out"), c.stage === "soon" ? "white" : "", tag);
   }
   cols(c) { return c.out ? "4fr 6fr 3fr" : c.stage === "reached" ? "3fr 3fr 6fr" : "5fr 3fr 5fr"; }
   keys(p, c) { return `<div class="keys" style="--cols:${this.cols(c)}">${this.main(p, c)}</div>`; }
@@ -405,25 +442,45 @@ class ChefiqPage extends manage(HTMLElement) {
   }
   // A probe with nothing on it. One that has just been used says so, and does not ask by itself what it is on
   spare(p) {
-    const c = this.warm.includes(p) && this.done(p), says = c && p.core > 90 ? t("finished_reads", { food: food(this.food(c.food)), degrees: degrees(p.core) }) : p.docked ? t("stage.docked") : p.heard ? (this.age(p) < 60 ? t("heard_now") : t("last_heard", { when: this.since(p.heard) })) : t("never_heard");
-    return `<li data-k="${p.key}">${badge(p)}<span><b>${esc(p.name)}</b><span>${says}</span></span>${c ? `<button class="key" data-do="what" data-id="${p.key}">${t("new_food")}</button>` : p.battery == null ? "" : `<span class="side ${p.battery <= 20 ? "low" : ""}">${t("battery.at", { n: percent(p.battery) })}</span>`}</li>`;
+    const c = this.warm.includes(p) && this.done(p), rests = !c && this.idles(p) && this.warm.includes(p), says = rests ? t("on_counter", { degrees: degrees(p.core) }) : c && p.core > 90 ? t("finished_reads", { food: food(this.food(c.food)), degrees: degrees(p.core) }) : p.docked ? t("stage.docked") : p.heard ? (this.age(p) < 60 ? t("heard_now") : t("last_heard", { when: this.since(p.heard) })) : t("never_heard");
+    return `<li data-k="${p.key}">${badge(p)}<span><b>${esc(p.name)}</b><span>${says}</span></span>${c || rests ? `<button class="key" data-do="what" data-id="${p.key}">${t("new_food")}</button>` : p.battery == null ? "" : `<span class="side ${p.battery <= 20 ? "low" : ""}">${t("battery.at", { n: percent(p.battery) })}</span>`}</li>`;
   }
   stowed(p) { return p.dock_seen ? t("docked_at", { when: this.since(p.dock_seen) }) : t("stage.docked"); }
   since(at) { const s = this.time() - at; return s < 86400 ? ago(s) : day(at); }
   dishes(p, chosen) {
     const often = (f) => this.past.filter((c) => c.food === f.id).length;   // what is cooked here comes first
-    return `<button class="key quick" data-do="is" data-id="${p.key}" data-on="other" ${chosen ? `aria-pressed="${chosen === "other"}"` : ""}>${icon("play", 26)}<span><b>${t("quick")}</b><span>${t("quick.why")}</span></span></button><h3>${t("or_choose")}</h3><div class="foods">${this.foods.filter((f) => f.id !== "other").map((f, i) => [f, often(f) * 100 - i]).sort((a, b) => b[1] - a[1]).map(([f]) => `<button class="dish" data-do="is" data-id="${p.key}" data-on="${f.id}" ${chosen ? `aria-pressed="${f.id === chosen}"` : ""}><span class="tile">${this.photo({ look: f.look, small: true })}</span><span>${esc(food(f))}</span></button>`).join("")}</div>`;
+    return `<button class="key quick" data-do="is" data-id="${p.key}" data-on="other" ${chosen ? `aria-pressed="${chosen === "other"}"` : ""}>${icon("play", 26)}<span><b>${t("quick")}</b><span>${t("quick.why")}</span></span></button><h3>${t("or_choose")}</h3><div class="foods">${this.foods.filter((f) => f.id !== "other").map((f, i) => [f, often(f) * 100 - i]).sort((a, b) => b[1] - a[1]).map(([f]) => this.dish(f, `data-do="is" data-id="${p.key}" data-on="${f.id}" ${chosen ? `aria-pressed="${f.id === chosen}"` : ""}`)).join("")}</div>`;
   }
+  dish(f, does) { return `<button class="dish" ${does}><span class="tile">${this.photo({ look: f.look, small: true })}</span><span>${esc(food(f))}</span></button>`; }
   highest(c) { return (c.out && c.cut) || c.gaps?.some(([, b]) => c.out && c.began + b > c.out) ? "highest_heard" : "highest"; }
   verdict(c) { return c.verdict ? `<span class="verdict">${(c.verdict === "right" ? icon("check", 20) : shape(c.verdict === "under" ? "past" : "rising"))}${t(`verdict.${c.verdict}`)}</span>` : ""; }
+  // How warm it was when it was eaten, or came out if that is what counts for this food
+  result(c) { return this.food(c.food).rise != null && c.out ? c.peak : c.pulled ?? c.peak; }
+  // The temperature to begin with the next time: what somebody wrote down, what turned out right, or what was wanted then
+  wish(id) {
+    const { rise } = this.food(id);
+    for (const c of this.past) if (c.food === id) { const v = c.aim ?? (c.verdict === "right" ? this.result(c) : c.verdict || rise != null ? c.plate : c.alert); if (v != null) return whole1(v); }
+    return null;
+  }
+  // The last cook, while nobody said how it was. It is asked here and not when Finish is pressed: by then nobody has tasted it
+  get untold() { const c = this.past[0]; return c && !c.verdict && !c.aim && this.time() - c.ended < FRESH && !this.hushed?.has(c.id) ? c : null; }
+  taste() {
+    const c = this.untold; if (!c) return "";
+    const named = c.food !== "other";
+    return `<div class="card taste" data-k="taste ${c.id}"><h2>${named ? t("how_was", { food: esc(food(this.food(c.food))) }) : t("what_was")}</h2><p class="quiet">${t("highest.at", { top: degrees(c.peak) })}${this.time() - c.ended < 60 ? "" : `, ${this.since(c.ended)}`}</p>
+      ${named ? this.verdicts(c) : `<div class="keys" style="--cols:2fr 1fr"><button class="key" data-do="name" data-id="${c.id}">${t("name_it")}</button><button class="key line" data-do="hush" data-id="${c.id}">${t("not_now")}</button></div>`}</div>`;
+  }
+  verdicts(c) { return `<div class="three">${VERDICTS.map((id) => `<button class="key" data-do="verdict" data-id="${id}" data-on="${c.id}" aria-pressed="${c.verdict === id}">${t(`verdict.${id}`)}</button>`).join("")}</div>`; }
+  // A notebook: one page for each food, with the last time on it and the others behind it
   earlier() {
     if (!this.past.length) return "";
-    const list = this.all ? this.past : this.past.slice(0, 6);
-    return `<section class="before"><h2>${t("before")}</h2><ul class="past">${list.map((c) => { const f = this.food(c.food), row = this.old(c).findLast((r) => r[0] <= (c.out ?? c.ended));
-      return `<li data-k="${c.id}"><button data-do="past" data-id="${c.id}"><span class="tile">${this.photo({ look: f.look, tips: row?.slice(2, 6).map((v) => v ?? c.peak) ?? imagined(c.peak ?? 140), air: 300, spot: c.spot ?? 0, probe: null, small: true })}</span>
-        <span><b>${esc(food(f))}</b><span>${day(c.began)}, <i>${span((c.out ?? c.ended) - c.began)}</i></span><span>${c.out && c.pulled != null ? t(`${this.highest(c)}.out`, { out: degrees(c.pulled), top: degrees(c.peak) }) : t("highest.at", { top: degrees(c.peak) })}</span>${this.verdict(c)}</span>${icon("right", 20)}</button></li>`; }).join("")}</ul>${this.past.length > list.length ? `<button class="key line" data-do="all">${t("show_all", { n: this.past.length })}</button>` : ""}</section>`;
+    const foods = [...new Set(this.past.map((c) => c.food))].map((id) => this.past.filter((c) => c.food === id)), list = this.all ? foods : foods.slice(0, 6);
+    return `${this.taste()}<section class="before"><h2>${t("before")}</h2><ul class="past">${list.map((all) => { const [c] = all, f = this.food(c.food), air = oven(this.old(c), c);
+      return `<li data-k="${c.food}"><button data-do="past" data-id="${c.id}"><span class="tile">${this.photo({ look: f.look, ...this.eaten(c), spot: c.spot ?? 0, probe: null, small: true })}</span>
+        <span><b>${esc(food(f))}</b><span class="how">${c.out && c.pulled != null ? t(`${this.highest(c)}.out`, { out: degrees(c.pulled), top: degrees(c.peak) }) : t("highest.at", { top: degrees(c.peak) })}</span><span>${[span((c.out ?? c.ended) - c.began), air != null && t("oven.about", { degrees: degrees(5 * Math.round(air / 5)) })].filter(Boolean).join(", ")}</span><span>${day(c.began)}${all.length > 1 ? `, <i>${t("cooked_times", { n: all.length })}</i>` : ""}</span>${this.verdict(c)}${c.note ? `<span class="note">${esc(c.note)}</span>` : ""}</span>${icon("right", 20)}</button></li>`; }).join("")}</ul>${foods.length > list.length ? `<button class="key line" data-do="all">${t("show_all", { n: foods.length })}</button>` : ""}</section>`;
   }
-
+  // The photo shows it as it was eaten: every depth as warm as it was when the middle was at its highest
+  eaten(c) { const rows = this.old(c), at = c.out ? rows.find((r) => r[0] >= c.out && core(r, c.spot) >= c.peak - 0.6) ?? rows.findLast((r) => r[0] <= c.out) : rows.findLast((r) => r[0] <= c.ended); return { tips: at?.slice(2, 6).map((v) => v ?? c.peak) ?? imagined(c.peak ?? 140), air: 300, most: sensors(rows) > 1 && at ? this.most(rows, at[0]) : null }; }
   // ---- the panels ----
   frame(title, inner, foot = "", kind = "", label = title) { const o = this.open; return `<div class="shade" data-do="close" data-on="shade"></div><div class="sheet ${kind}" role="dialog" aria-modal="true" aria-label="${esc(label)}" data-k="sheet ${o.is} ${o.id ?? ""}"><div class="title">${o.badge ?? ""}<h2>${esc(title)}</h2><button class="close" data-do="close" aria-label="${t("close")}">${icon("close")}</button></div><div class="body">${inner}</div>${foot ? `<div class="foot">${foot}</div>` : ""}</div>`; }
   sheet() {
@@ -437,45 +494,50 @@ class ChefiqPage extends manage(HTMLElement) {
     if (o.is === "forget") return frame(t("forget.title"), `<p class="quiet">${t("forget.text")}</p>`, `<div class="keys" style="--cols:1fr 1fr"><button class="key" data-do="keep">${t("keep")}</button><button class="key red apart" data-do="forget" data-id="${o.id}">${t("delete")}</button></div>`);
     const old = this.past.find((x) => x.id === o.id);
     if (o.is === "past" && old) return this.story(old, frame);
+    if (o.is === "name" && old) return frame(t("what_was"), `<div class="foods">${this.foods.filter((f) => f.id !== "other").map((f) => this.dish(f, `data-do="named" data-id="${old.id}" data-on="${f.id}"`)).join("")}</div>`, "", "broad");
     return this.sheets(o, p, c);
   }
   noted(c, id, title = t("notes")) { const list = c.marks ?? []; return list.length ? `<h3 class="over-list">${title}</h3><ul class="noted">${list.toReversed().map((m) => `<li data-k="${m.at}"><b>${esc(m.kind === "other" ? m.text || t("note") : t(`kind.${m.kind}`))}</b><span class="quiet">${clock(m.at)}</span>${id ? `<button class="round" data-do="unmark" data-id="${id}" data-on="${m.at}" aria-label="${t("remove")}">${icon("close", 20)}</button>` : ""}</li>`).join("")}</ul>` : ""; }
 
-  // The slider moves in whole degrees of the unit that is shown; o.at is the same in °F, as it is sent
+  // A chef thinks of the plate, and the food goes on rising after it came out. So for whatever rests, the plate is what is chosen (o.plate), and the
+  // page says when it rings. o.at is in °F, in whole degrees of the unit that is shown
   target(p, c, frame) {
-    const o = this.open, f = this.food(c.food), [low, high] = f.span, at = Math.round(shown(o.at)), names = f.marks.map(([name, v]) => [mark(name), Math.round(shown(v)), v]), stops = Array.from({ length: 9 }, (_, i) => albedo(f.look, low + ((high - low) * i) / 8)).join(), near = names.toSorted((a, b) => Math.abs(a[1] - at) - Math.abs(b[1] - at))[0], exact = near && near[1] === at;
-    const rest = c.forecast?.rest, off = c.alert == null ? 99 : o.at - c.alert, last = this.last(c), rose = last ? last.peak - last.pulled : 0, better = last && this.highest(last) !== "highest" ? ".heard" : "", aim = goal(o.at);
-    // What it will be when it is eaten stands beside the number, because that is what is chosen here. Always one line, so that nothing moves under the finger
-    const later = p.core != null && o.at <= p.core ? t("is_at", { degrees: degrees(p.core) }) : rest && Math.abs(off) <= 8 ? t("after_rest", { range: range(rest.low + off, rest.high + off) }) : rose >= 1 ? t(`as_last${better}`, { degrees: degrees(o.at + rose) }) : t("rise_soon");
-    const before = last ? `<li>${[t(rose >= 1 ? `last_out.rose${better}` : "last_out", { out: degrees(last.pulled), top: degrees(last.peak) }), last.verdict && t(`it_was.${last.verdict}`)].filter(Boolean).join(" ")}${last.note ? `<br><b>“${esc(last.note)}”</b>` : ""}</li>` : "";
-    const said = `${t("say.degrees", { n: at })}${near && Math.abs(near[1] - at) < 5 ? `, ${exact ? near[0] : t("about", { what: near[0] })}` : ""}`, rings = o.phones.length;
-    return frame(t("target.for", { food: food(f) }), `<div class="aim"><div><div class="dial"><div class="frame">${this.photo({ look: f.look, tips: imagined(o.at), air: 300, spot: 0, probe: null }, "dial")}</div><output><small>${t("take_out_at")}</small>${aim}</output><span class="side">${p.core == null ? "" : t("now_at", { degrees: degrees(p.core) })}</span></div>
-      <div class="fine"><button class="key" data-do="nudge" data-id="-1" aria-label="${t("one_less")}">${icon("minus", 28)}</button><input type="range" min="${Math.ceil(shown(low) - 0.01)}" max="${Math.floor(shown(high) + 0.01)}" step="1" value="${at}" aria-label="${t("target.temperature")}" aria-valuetext="${esc(said)}" style="--inside:linear-gradient(90deg,${stops})"><button class="key" data-do="nudge" data-id="1" aria-label="${t("one_more_degree")}">${icon("plus", 28)}</button></div><ul class="hints"><li>${later}</li>${before}</ul></div>
-      <div><div class="levels">${names.map(([name, v, real]) => `<button class="level" data-do="level" data-id="${v}" aria-pressed="${v === at}"><i style="--c:${albedo(f.look, real)}"></i>${esc(name)}${v === at ? icon("check", 22) : ""}<strong>${goal(inside(v))}</strong></button>`).join("")}</div><div class="who">${this.phones.length ? `<h3>${t("who_rings")}</h3>${this.phones.map((ph) => `<button class="key" data-do="who" data-id="${ph.key}" aria-pressed="${o.phones.includes(ph.key)}">${o.phones.includes(ph.key) ? icon("check", 20) : ""}${esc(ph.name)}</button>`).join("")}<p>${t(rings ? "rings_silent" : "rings_none")}</p>` : `<p>${t(this.menu.manage ? "no_phones" : "no_phones.ask")}</p>${this.menu.manage ? `<button class="key" data-do="go" data-id="phones">${t("choose_phones")}</button>` : ""}`}</div></div></div>`,
-      `<div class="keys" style="--cols:${c.alert == null ? "1fr" : "2fr 3fr"}">${c.alert == null ? "" : `<button class="key line" data-do="free" data-id="${p.key}">${t("no_target")}</button>`}<button class="key red" data-do="set" data-id="${p.key}">${t(rings ? "ring_at" : "set_at", { goal: aim })}</button></div>`, "broad");
+    const o = this.open, f = this.food(c.food), [low, high] = f.span, rises = f.rise != null, plate = rises && o.plate, rise = rises ? Math.min(MOST, c.rise ?? f.rise) : 0, at = Math.round(shown(o.at)), out = plate ? whole1(o.at - rise) : o.at, served = plate ? o.at : o.at + rise;
+    const names = f.marks.map(([name, v]) => { const own = whole1(plate || !rises ? v : v - rise); return [mark(name), Math.round(shown(own)), own, v]; }), stops = Array.from({ length: 9 }, (_, i) => albedo(f.look, low + ((high - low) * i) / 8 + (plate || !rises ? 0 : rise))).join(), near = names.toSorted((a, b) => Math.abs(a[1] - at) - Math.abs(b[1] - at))[0], exact = near && near[1] === at;
+    const last = this.last(c), rose = last ? last.peak - last.pulled : 0, better = last && this.highest(last) !== "highest" ? ".heard" : "", rest = c.forecast?.rest;
+    // Always one line, so that nothing moves under the finger
+    const later = p.core != null && out <= p.core ? t("is_at", { degrees: degrees(p.core) }) : plate ? t("rings_at", { goal: goal(out) }) : rises ? t("on_plate_about", { range: rest && c.alert != null && Math.abs(o.at - c.alert) <= 8 ? range(rest.low + o.at - c.alert, rest.high + o.at - c.alert) : range(served - rise * 0.4, served + rise * 0.4) }) : t("rings_there");
+    const before = last ? `<li>${[t(rose >= 1 ? `last_out.rose${better}` : "last_out", { out: degrees(last.pulled), top: degrees(last.peak) }), last.verdict && t(`it_was.${last.verdict}`)].filter(Boolean).join(" ")}${last.note ? ` <b>\u201c${esc(last.note)}\u201d</b>` : ""}</li>` : "", below = f.least != null && served < f.least - 0.5 ? `<li class="amber">${t(["turkey", "chicken"].includes(f.id) ? "below.poultry" : f.id === "ground" ? "below.ground" : "below.pork", { goal: goal(f.least) })}</li>` : "";
+    const said = `${t("say.degrees", { n: at })}${near && Math.abs(near[1] - at) < 5 ? `, ${exact ? near[0] : t("about", { what: near[0] })}` : ""}`, ringing = this.phones.filter((ph) => o.phones.includes(ph.key)).map((ph) => ph.name), nudge = (by, sign, label) => `<button class="key" data-do="nudge" data-id="${by}" aria-label="${label}">${sign}</button>`;
+    return frame(t("target.for", { food: food(f) }), `<div class="aim"><div>${rises ? `<div class="tabs seg" role="group" aria-label="${t("target.kind")}">${["plate", "pull"].map((id) => `<button class="key" data-do="mode" data-id="${id}" aria-pressed="${(id === "plate") === plate}">${t(`mode.${id}`)}</button>`).join("")}</div>` : ""}<div class="dial"><div class="frame">${this.photo({ look: f.look, tips: imagined(served), air: 300, spot: 0, probe: f.look === "other" ? p.color : null }, "dial")}</div><output><small>${t(plate ? "mode.plate" : "mode.pull")}</small>${goal(o.at)}</output><span class="side">${p.core == null ? "" : t("now_at", { degrees: degrees(p.core) })}</span></div>
+      <div class="fine ${names.length ? "" : "coarse"}">${names.length ? "" : nudge(-5, "\u22125", t("less", { n: 5 }))}${nudge(-1, icon("minus", 28), t("one_less"))}<input type="range" min="${Math.ceil(shown(low) - 0.01)}" max="${Math.floor(shown(high) + 0.01)}" step="1" value="${at}" aria-label="${t("target.temperature")}" aria-valuetext="${esc(said)}" style="--inside:linear-gradient(90deg,${stops})">${nudge(1, icon("plus", 28), t("one_more_degree"))}${names.length ? "" : nudge(5, "+5", t("more_by", { n: 5 }))}</div><ul class="hints"><li class="first">${later}</li>${below}${before}</ul></div>
+      <div><div class="levels">${names.map(([name, v, own, real]) => `<button class="level" data-do="level" data-id="${v}" aria-pressed="${v === at}"><i style="--c:${albedo(f.look, real)}"></i>${esc(name)}${v === at ? icon("check", 22) : ""}<strong>${goal(own)}</strong></button>`).join("")}</div><div class="who">${this.phones.length ? `<h3>${t("who_rings")}</h3>${this.phones.map((ph) => `<button class="key" data-do="who" data-id="${ph.key}" aria-pressed="${o.phones.includes(ph.key)}">${o.phones.includes(ph.key) ? icon("check", 20) : ""}${esc(ph.name)}</button>`).join("")}<p>${t("rings_silent")}</p>` : this.menu.manage ? `<button class="key" data-do="go" data-id="phones">${t("choose_phones")}</button>` : ""}</div></div></div>`,
+      `<p class="ringing ${ringing.length ? "" : "amber"}">${ringing.length ? t("rings_on", { phones: esc(ringing.join(", ")) }) : t(this.phones.length ? "rings_none" : this.menu.manage ? "no_phones" : "no_phones.ask")}</p><div class="keys" style="--cols:${c.alert == null ? "1fr" : "2fr 3fr"}">${c.alert == null ? "" : `<button class="key line" data-do="free" data-id="${p.key}">${t("no_target")}</button>`}<button class="key red" data-do="set" data-id="${p.key}">${plate ? t(ringing.length ? "ring_plate" : "on_plate", { goal: goal(o.at) }) : t(ringing.length ? "ring_at" : "set_at", { goal: goal(out) })}</button></div>`, "broad");
   }
-
   // A cook of the past. The photo follows the finger on its curve
   story(c, frame) {
-    const f = this.food(c.food), rows = this.old(c), read = this.read[c.id], spot = c.spot ?? middle(rows), at = c.out ?? c.ended, still = rows.findLast((r) => r[0] <= at) ?? rows[0], rest = restState(rows, c), high = rest && rows.find((r) => r[0] >= rest.at && core(r, spot) != null), first = high ?? still, row = read ? read.row : first, base = c.out && (read?.time ?? first[0]) > c.out ? still : null, count = sensors(rows);
-    const fact = (b, sub) => `<div><b>${b}</b><span>${sub}</span></div>`, color = c.color ?? this.probes.find((p) => p.key === c.probe)?.color ?? "#2b2b2b";
+    const f = this.food(c.food), rows = this.old(c), read = this.read[c.id], spot = c.spot ?? middle(rows), at = c.out ?? c.ended, still = rows.findLast((r) => r[0] <= at) ?? rows[0], rest = restState(rows, c), high = rest && rows.find((r) => r[0] >= rest.at && core(r, spot) != null), first = high ?? still, row = read ? read.row : first, base = c.out && (read?.time ?? first[0]) > c.out ? still : null, count = sensors(rows), air = oven(rows, c);
+    const fact = (b, sub) => `<div><b>${b}</b><span>${sub}</span></div>`, color = c.color ?? this.probes.find((p) => p.key === c.probe)?.color ?? "#2b2b2b", others = this.past.filter((x) => x.food === c.food), named = c.food !== "other";
     const when = `<div class="when" data-k="when"><b>${clock(read?.time ?? high?.[0] ?? at)}</b>${read ? (read.row ? "" : t("not_heard")) : t(high ? "highest" : c.out ? "came_out" : "the_end")}</div>`;
-    const asks = `<section data-k="asks"><h3>${t("how_was_it")}</h3><div class="three">${VERDICTS.map((id) => `<button class="key" data-do="verdict" data-id="${id}" aria-pressed="${c.verdict === id}">${t(`verdict.${id}`)}</button>`).join("")}</div><input type="text" name="note" maxlength="300" value="${esc(c.note)}" placeholder="${t("next_time")}" aria-label="${t("next_time")}" enterkeyhint="done"></section>`, fresh = this.open.fresh;
-    return frame(food(f), `<p class="quiet below-title">${[day(c.began), clock(c.began), esc(c.name), esc(c.by)].filter(Boolean).join(", ")}</p><div class="two-sides"><div>${this.stand({ look: f.look, tips: (row ?? first).slice(2, 6), air: row?.[1] ?? 300, spot, probe: color, ghost: base?.slice(2, 6) ?? null, most: count > 1 ? this.most(rows, read?.time ?? first[0]) : null, grey: !row }, row, spot, base, when, c.id)}${fresh ? asks : ""}
-      <div class="four-facts">${fact(span(at - c.began), t(c.seen === false ? "measured" : "in_heat"))}${c.out && c.pulled != null ? fact(degrees(c.pulled, 1), t("came_out_at")) : ""}${fact(degrees(c.peak, 1), t(this.highest(c)))}${c.out ? fact(span((c.bare ?? c.ended) - c.out), t("rested")) : ""}</div>${fresh ? "" : asks}</div>
+    // What the next one begins with. Whoever says that it was over or under also knows by how much
+    const aim = c.aim, begins = named && c.verdict ? (aim == null ? `<p class="quiet">${t(f.rise != null ? "begins.plate" : "begins.pull", { goal: goal(whole1(this.result(c))) })}</p>` : `<div class="again"><span>${t(f.rise != null ? "next.plate" : "next.pull")}</span><button class="key" data-do="shift" data-id="-1" aria-label="${t("one_less")}">${icon("minus", 24)}</button><b>${goal(aim)}</b><button class="key" data-do="shift" data-id="1" aria-label="${t("one_more_degree")}">${icon("plus", 24)}</button></div>`) : "";
+    const asks = `<section data-k="asks"><h3>${t(named ? "how_was_it" : "what_was")}</h3>${named ? this.verdicts(c) + begins : `<button class="key" data-do="name" data-id="${c.id}">${t("name_it")}</button>`}<input type="text" name="note" maxlength="300" value="${esc(c.note)}" placeholder="${t("next_time")}" aria-label="${t("next_time")}" enterkeyhint="done"></section>`;
+    return frame(food(f), `${others.length > 1 ? `<div class="dates" role="group" aria-label="${t("before")}">${others.map((x) => `<button class="key" data-do="past" data-id="${x.id}" aria-pressed="${x.id === c.id}">${day(x.began)}</button>`).join("")}</div>` : ""}<p class="quiet below-title">${[day(c.began), clock(c.began), esc(c.name), esc(c.by)].filter(Boolean).join(", ")}</p><div class="two-sides"><div>${this.stand({ look: f.look, tips: (row ?? first).slice(2, 6), air: row?.[1] ?? 300, spot, probe: color, ghost: base?.slice(2, 6) ?? null, most: count > 1 ? this.most(rows, read?.time ?? first[0]) : null, grey: !row }, row, spot, base, when, c.id)}
+      <div class="four-facts">${c.out && c.pulled != null ? fact(degrees(c.pulled), t("came_out_at")) : ""}${fact(degrees(c.peak), t(this.highest(c)))}${fact(span(at - c.began), t(c.seen === false ? "measured" : "in_heat"))}${air != null ? fact(degrees(5 * Math.round(air / 5)), t("oven")) : ""}${c.out ? fact(span((c.bare ?? c.ended) - c.out), t("rested")) : ""}</div>${asks}</div>
       <div><div class="card inner">${this.chips(c, count)}<div class="chart" data-host="chart" data-old="${c.id}" data-id="${c.probe}" data-k="chart ${c.id}"></div>${this.tabs(c.id, c, true)}</div>${this.noted(c)}
-      <section class="stack"><button class="key line" data-do="table" data-id="${c.id}">${t("save_table")}</button><button class="key line" data-do="sure" data-id="${c.id}">${t("delete_cook")}</button></section></div></div>`, fresh ? `<button class="key red" data-do="close" data-on="done">${t("done")}</button>` : "", "broad");
+      <section class="stack"><button class="key line" data-do="table" data-id="${c.id}">${t("save_table")}</button><button class="key line" data-do="sure" data-id="${c.id}">${t("delete_cook")}</button></section></div></div>`, "", "broad");
   }
-
   // Only what has to be read from three metres away
   far() {
     const on = this.active, now = this.time();
     return `<div class="far ${on.length > 1 ? "pair" : ""}" style="--across:${Math.ceil(Math.sqrt(on.length))}" role="dialog" aria-modal="true" aria-label="${t("far.open")}" data-k="far" ${on.length > 3 ? `data-many="${on.length}"` : ""}>${this.lost ? this.gone() : ""}${on.map((p) => {
       const c = this.cooks[p.key], stage = this.stage(p, c), f = c?.forecast, rough = f && (f.rough || f.likely - now < 60), rest = c?.out && now - c.out > 180 ? restState(this.rows(p, c), c, now) : null, over = c?.alert != null && !c.out && p.core >= c.alert, aim = c?.alert != null && goal(c.alert), heard = t("heard", { ago: ago(this.age(p) ?? 0) });
-      const said = stage === "docked" ? [word("docked"), "wide"] : stage === "quiet" ? [heard, "amber wide"] : c?.bare ? [t("highest_out", { degrees: degrees(c.pulled) }), "wide"] : stage === "reached" ? [word("reached"), ""] : over ? [t("reached_goal", { goal: aim }), "wide"] : c?.out && c.pulled != null && p.core != null ? [t("rise_since", { more: more(p.core - c.pulled, 1) }), "wide"] : f && c.alert != null && f.late - now > 60 ? [rough ? spans(f.early - now, f.late - now) : ahead(f.likely - now), rough ? "wide" : ""] : [p.rate == null ? "&nbsp;" : t("pace_in_10", { more: pace(p.rate) }), "wide"];
-      const under = `${aim && !c.out ? `<span>${stage === "reached" ? t("target.at", { goal: aim }) : over ? aim : t("to_goal", { goal: aim })}</span>` : ""}${stage === "reached" ? (this.quiet(p) ? `<span>${shape("quiet")}${heard}</span>` : "") : `<span>${shape(c?.bare ? stage : rest?.state ?? stage)}${!c?.bare && rest?.state ? t(`rest.${rest.state}`) : word(stage)}</span>`}`, value = c?.bare ? c.peak : p.core;
-      return `<section class="wall ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)}" data-k="${p.key}" style="--n:${degrees(value ?? 0).length - 1}" aria-label="${esc(this.spoken(p, c))}"><div class="who-is">${badge(p)}${esc(this.name(p))}</div><div class="temp">${big(value)}</div><div class="now ${said[1]}" style="--l:${said[0].length}">${said[0]}</div><div class="sub">${under}</div></section>`; }).join("") || `<section class="wall"><div class="now wide">${t("far.none")}</div></section>`}
-      <button class="close" data-do="close" aria-label="${t("far.close")}">${icon("close", 28)}</button>${this.dozes ? `<p>${t("far.dozes")}</p>` : ""}</div>`;
+      const does = c?.out && !c.bare ? (rest?.state === "past" ? t("rest.past") : rest?.state === "top" ? t(this.carves(c, rest.highest) ? "rest.carve" : "rest.top") : t("rest.rising")) : "";
+      const said = stage === "docked" ? [word("docked"), "wide"] : stage === "quiet" ? [heard, "amber wide"] : c?.bare ? [t("highest_out", { degrees: degrees(c.pulled) }), "wide"] : stage === "reached" ? [word("reached"), "wide"] : stage === "going" ? [word("going"), "amber wide"] : stage === "stalled" ? [t("stalled_for", { span: span(now - (c.still ?? now)) }), "wide"] : over ? [t("reached_goal", { goal: aim }), "wide"] : does ? [does, "wide"]
+        : f && c.alert != null && f.late - now > 60 ? (vague(f) ? [t("not_before", { clock: clock(900 * Math.floor(f.early / 900)) }), "wide"] : [rough ? spans(f.early - now, f.late - now) : ahead(f.likely - now), rough ? "wide" : ""]) : [p.rate == null ? "&nbsp;" : t("pace_in_10", { more: pace(p.rate) }), "wide"];
+      const list = [aim && !c.out && stage !== "reached" ? (over ? aim : t("to_goal", { goal: aim })) : "", c?.out && !c.bare ? t("resting_for", { span: span(now - c.out) }) : "", stage === "reached" && this.quiet(p) ? heard : "", p.air != null && !/quiet|docked/.test(stage) && !c?.bare ? `${t("air")} ${degrees(p.air)}` : ""].filter(Boolean), value = c?.bare ? c.peak : p.core;
+      return `<section class="wall ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)}" data-k="${p.key}" style="--n:${degrees(value ?? 0).length - 1}" aria-label="${esc(this.spoken(p, c))}"><div class="who-is">${badge(p)}${esc(this.name(p))}</div><div class="temp">${big(value)}</div><div class="now ${said[1]}" style="--l:${plain(said[0])}">${said[0]}</div>${stage === "reached" ? `<button class="key white" data-do="out" data-id="${p.key}">${t("is_out")}</button>` : `<div class="sub">${list.map((one) => `<span>${one}</span>`).join("")}</div>`}</section>`; }).join("") || `<section class="wall"><div class="now wide">${t("far.none")}</div></section>`}
+      <button class="close" data-do="close" aria-label="${t("far.close")}">${icon("close", 28)}</button>${this.dozes ? `<p>${t("far.dozes")}</p>` : ""}${this.toast()}</div>`;
   }
   async wake() { if (this.open?.is !== "far" || this.lock) return; try { const lock = await navigator.wakeLock.request("screen"); if (this.open?.is !== "far") return lock.release(); this.lock = lock; this.dozes = false; lock.addEventListener("release", () => { if (this.lock === lock) this.lock = null; }); } catch { this.dozes = document.visibilityState === "visible"; } this.draw(); }
   sleep() { this.lock?.release().catch(() => {}); this.lock = null; }
@@ -483,7 +545,7 @@ class ChefiqPage extends manage(HTMLElement) {
   show(open) {
     clearTimeout(this.closing); this.closing = null;
     if (!this.open) this.back = this.root.activeElement;
-    this.open = open; this.entering = true; this.draw();
+    this.open = open; this.opened = Date.now(); this.entering = true; this.draw();
   }
   close() {
     if (this.closing || !this.open) return;
@@ -491,22 +553,25 @@ class ChefiqPage extends manage(HTMLElement) {
       const c = this.past.find((x) => x.id === this.open.id), note = this.over.querySelector("[name=note]")?.value.trim(); delete this.read[this.open.id];
       if (c && note != null && note !== (c.note ?? "")) this.review({ note });   // Escape takes the panel away without a word from the field
     }
-    const end = () => { this.closing = null; this.open = null; this.sleep(); this.draw(); if (this.back?.isConnected && !this.root.activeElement?.closest(".bar")) this.back.focus({ preventScroll: true }); };
+    const end = () => { this.closing = null; this.open = null; this.shut = Date.now(); this.sleep(); this.draw(); if (this.back?.isConnected && !this.root.activeElement?.closest(".bar")) this.back.focus({ preventScroll: true }); };
     if (this.open.is === "far") return end();
     this.closing = setTimeout(end, 150); this.draw();
   }
-  // Finish was pressed: the finished cook opens by itself and asks how it was
-  finished() { if (!this.ended) return; const id = this.ended; this.ended = null; if (this.past.some((c) => c.id === id)) this.show({ is: "past", id, fresh: true }); else if (this.bar?.undo) this.say(t("too_short"), { undo: this.bar.undo }); }
-  async review(more) {
-    const c = this.past.find((x) => x.id === this.open?.id); if (!c) return;
-    const { verdict = null, note = "" } = c; Object.assign(c, more); this.draw();
-    if (!await this.ask("review", { cook: c.id, verdict: c.verdict ?? null, note: c.note ?? "" })) { Object.assign(c, { verdict, note }); this.draw(); }
+  // Finish was pressed and the cook is with the others now, or it was too short for that
+  finished() { if (!this.ended) return; const id = this.ended; this.ended = null; if (!this.past.some((c) => c.id === id) && this.bar?.undo) this.say(t("too_short"), { undo: this.bar.undo }); else this.scroller.scrollTo({ top: 0 }); }
+  async review(more, id = this.open?.id) {
+    const c = this.past.find((x) => x.id === id); if (!c) return false;
+    const before = { verdict: c.verdict ?? null, note: c.note ?? "", aim: c.aim ?? null, food: c.food }; Object.assign(c, more); this.draw();
+    const done = await this.ask("review", { cook: c.id, verdict: c.verdict ?? null, note: c.note ?? "", ...("aim" in more ? { aim: c.aim } : {}), ...("food" in more ? { food: c.food } : {}) }); if (!done) { Object.assign(c, before); this.draw(); }
+    return done;
   }
 
   async press({ do: what, id, on }) {
     const c = this.cooks[id], p = this.probes?.find((x) => x.key === id), o = this.open;
     if (Date.now() - (this.greasy ?? 0) < GREASY_MS && /^(is|out|back|end|set|free|mark|undo|forget|verdict)$/.test(what)) return;
     if (/^(end|back)$/.test(what) && Date.now() - (this.pulled ?? 0) < 1500) return;
+    if (/^(level|nudge|who|mode|set|free|mark)$/.test(what) && Date.now() - (this.opened ?? 0) < NEW_MS) return;   // the second tap of the finger that chose the food
+    if (what === "out" && Date.now() - (this.shut ?? 0) < 1200) return;   // it lies where the key of the panel was
     const pressed = (text) => (this.active.length > 1 && p ? [`${this.name(p, true)}: ${text}`, { undo: { probe: id }, badge: badge(p) }] : [text, { undo: { probe: id } }]);
     if (what === "drawer") this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
     else if (what === "what") this.show({ is: "what", id, badge: badge(p) });
@@ -514,7 +579,7 @@ class ChefiqPage extends manage(HTMLElement) {
     else if (what === "far") { this.show({ is: "far" }); this.wake(); }
     else if (what === "which") { this.shown = id; this.draw(); if (on) this.wrap.querySelector(".which").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
     else if (what === "is") {
-      const f = this.food(on), alert = c?.alert, fits = alert == null || (alert >= f.span[0] && alert <= f.span[1]);
+      const f = this.food(on), alert = c?.plate ?? c?.alert, fits = alert == null || (alert >= f.span[0] && alert <= f.span[1] && (c.plate == null || f.rise != null));
       if (c?.food === on) return this.close();
       if (o) { this.open = null; this.closing = null; }
       const done = await (c ? this.ask("change", { probe: id, food: on, ...(fits ? {} : { alert: null }) }, pressed(t(alert == null ? "changed_to" : fits ? "changed_to.still" : "changed_to.unfit", { food: food(f), goal: alert == null ? "" : goal(alert) }))) : this.ask("start", { probe: id, food: on, phones: this.mine ? [this.mine] : [] }, pressed(t("started", { food: food(f) }))));
@@ -522,8 +587,9 @@ class ChefiqPage extends manage(HTMLElement) {
     }
     else if (what === "target") { if (c && !c.out) this.aim(id); }
     else if (what === "level" || what === "nudge") { const input = this.over.querySelector("input[type=range]"); input.value = what === "level" ? id : Math.round(shown(o.at)) + Number(id); o.at = inside(Number(input.value)); this.draw(); }
+    else if (what === "mode") { const plate = id === "plate", rise = Math.min(MOST, this.cooks[o.id].rise ?? this.food(this.cooks[o.id].food).rise); if (o.plate !== plate) { const [low, high] = this.food(this.cooks[o.id].food).span; o.at = Math.max(low, Math.min(high, whole1(o.at + (plate ? rise : -rise)))); o.plate = plate; this.draw(); } }
     else if (what === "who") { o.phones = o.phones.includes(id) ? o.phones.filter((x) => x !== id) : [...o.phones, id]; this.draw(); }
-    else if (what === "set" || what === "free") { const { at, phones } = o; this.close(); this.ask("change", { probe: id, alert: what === "set" ? at : null, phones }, pressed(what === "set" ? t(phones.length ? "target.at" : "target.mute", { goal: goal(at) }) : t("no_target"))); }
+    else if (what === "set" || what === "free") { const { at, phones, plate } = o, out = plate ? whole1(at - Math.min(MOST, c.rise)) : at; this.close(); this.ask("change", { probe: id, ...(what === "free" ? { alert: null } : plate ? { plate: at } : { alert: at }), phones }, pressed(what === "set" ? plate && phones.length ? t("on_plate", { goal: goal(at) }) : t(phones.length ? "rings_at.said" : "target.mute", { goal: goal(out) }) : t("no_target"))); }
     else if (what === "out") { this.pulled = Date.now(); this.ask("out", { probe: id }, pressed(t("out_at", { clock: clock(this.time()) }))); }
     else if (what === "back") this.ask("back", { probe: id }, pressed(t("back_in")));
     else if (what === "end") { if (o) this.close(); this.ended = c.id; if (!await this.ask("end", { probe: id }, pressed(t(on ? "stopped" : "finished")))) this.ended = null; }
@@ -539,7 +605,15 @@ class ChefiqPage extends manage(HTMLElement) {
     else if (what === "line") { const line = /^\d$/.test(id) ? Number(id) : id; this.dark = new Set(this.dark); if (!this.dark.delete(line)) this.dark.add(line); this.draw(); }
     else if (what === "view") { this.views[id] = on; this.draw(); }
     else if (what === "past") this.show({ is: "past", id });
-    else if (what === "verdict") { const old = this.past.find((x) => x.id === o.id); this.review({ verdict: old.verdict === id ? null : id }); }
+    else if (what === "verdict") {
+      const old = this.past.find((x) => x.id === on), verdict = old.verdict === id ? null : id, [low, high] = this.food(old.food).span, next = verdict === "under" || verdict === "over" ? Math.max(low, Math.min(high, whole1(this.result(old) + (verdict === "under" ? 5 : -5)))) : null;
+      this.review({ verdict, aim: next }, on); if (!o && verdict) this.show({ is: "past", id: on });   // there somebody says by how much, and writes a note
+    }
+    else if (what === "shift") { const old = this.past.find((x) => x.id === o.id), [low, high] = this.food(old.food).span; this.review({ aim: Math.max(low, Math.min(high, inside(Math.round(shown(old.aim)) + Number(id)))) }); }
+    else if (what === "name") this.show({ is: "name", id });
+    else if (what === "named") { this.show({ is: "past", id }); this.review({ food: on }, id); }
+    else if (what === "hush") { (this.hushed ??= new Set()).add(id); this.draw(); }
+    else if (what === "tall") { this.tall = !this.tall; this.draw(); if (this.tall) this.wrap.querySelector(".curve")?.scrollIntoView({ block: "start" }); else this.scroller.scrollTo({ top: 0 }); }
     else if (what === "table") { const old = this.past.find((x) => x.id === id), rows = this.old(old); if (await hand(table(old, rows, food(this.food(old.food))))) this.say(t("saved")); }
     else if (what === "sure") this.show({ is: "forget", id });
     else if (what === "keep") this.show({ is: "past", id: o.id });
@@ -549,9 +623,9 @@ class ChefiqPage extends manage(HTMLElement) {
   }
   // The panel for the target. It begins with the target there is, or the one of the last time
   aim(id, dish = this.cooks[id].food) {
-    const c = this.cooks[id], f = this.food(dish), p = this.probes.find((x) => x.key === id), last = this.past.find((x) => x.food === dish && x.alert != null)?.alert, [low, high] = f.span, even = (v) => inside(Math.round(shown(v)));
-    const fits = c?.alert >= low && c?.alert <= high, at = Math.min(high, Math.max(low, (fits ? c.alert : null) ?? last ?? even(f.marks[Math.min(1, f.marks.length - 1)]?.[1] ?? (p.core ?? 100) + 20)));
-    this.show({ is: "target", id, badge: badge(p), at, phones: c?.alert != null || c?.phones.length || !this.mine ? [...(c?.phones ?? [])] : [this.mine] });
+    const c = this.cooks[id], f = this.food(dish), p = this.probes.find((x) => x.key === id), [low, high] = f.span, set = c?.plate ?? c?.alert, fits = c?.food === dish && set >= low && set <= high, plate = f.rise != null && (!fits || c.plate != null);
+    const at = Math.min(high, Math.max(low, (fits ? set : null) ?? this.wish(dish) ?? whole1(f.marks[f.usual ?? 0]?.[1] ?? Math.max(130, (p.core ?? 100) + 20))));
+    this.show({ is: "target", id, badge: badge(p), at, plate, phones: c?.alert != null || c?.phones.length || !this.mine ? [...(c?.phones ?? [])] : [this.mine] });
   }
 }
 customElements.get("chefiq-page") ?? customElements.define("chefiq-page", ChefiqPage);

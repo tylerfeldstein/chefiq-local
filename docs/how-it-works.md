@@ -89,8 +89,6 @@ the worst case:
 
 The cooks took from 51 minutes to almost three hours, and all 28 ranges had the true time in them.
 
-On a real roast the forecast was off by 5 minutes when 95 minutes were left, and by 1 minute when 60 were left.
-
 What it can't know is that you'll turn the oven up in half an hour, or open the door. It then corrects itself within some
 minutes.
 
@@ -101,10 +99,10 @@ rising on the board, and more so after a hot oven. The same equation says how fa
 air takes heat away more slowly than an oven brings it, between a twentieth and two fifths as fast, and nobody knows where in
 between your kitchen is. That's why the range is wide.
 
-The page uses this twice. Before you decide on a target, it says where the food will probably end up. After it came out, the
-range is worked out once more from the real moment.
-
-I've compared this with one real rest as well. It said 120 to 129 °F, and it was 125.
+The page uses this three times. If you choose a target for after the rest, it takes the expected rise away from it and rings that
+much earlier, at most 30 °F. Before there is a forecast it takes what the same food did the last time, or what is usual: 10 °F for a
+roast, 5 for a steak. While the food cooks, it says where it will probably end up. After it came out, the range is worked out
+once more from the real moment.
 
 The rest has done its work when the middle is 1 °F below its highest for about a minute. From then on the food only cools.
 
@@ -130,4 +128,4 @@ house show the same thing at the same moment, and what one person presses, the o
 The photos of the food are [rendered](../render/README.md) and not photographed. The studio takes the light, the shadows and the
 gloss once, and the page adds the color: each spot of the cut gets the color that meat has at the temperature of its depth.
 That's why the pink shrinks while you watch. Cooked meat doesn't turn red again when it cools, so the color follows the highest
-temperature that each depth has had.
+temperature that each depth has had. The outside goes through four stages, from raw to well browned, by how warm it has become.

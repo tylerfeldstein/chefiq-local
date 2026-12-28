@@ -152,10 +152,11 @@ class Room:
             for row in probe.trail:
                 row[0] -= seconds
         for cook in self.k.cooks.values():
-            for word in ("began", "entered", "out", "asked", "above", "cool", "bare", "rang"):
+            for word in ("began", "entered", "out", "asked", "above", "cool", "bare", "rang", "low", "still"):
                 if cook.get(word):
                     cook[word] -= seconds
             cook["forecast"], cook["said"] = None, [[at - seconds, then - seconds] for at, then in cook["said"]]
+            cook["crest"] = cook["crest"] and [cook["crest"][0] - seconds, cook["crest"][1]]
             cook["marks"] = [{**m, "at": round(m["at"] - seconds)} for m in cook["marks"]]
         self.sims = {k: (rows, base - seconds, food) for k, (rows, base, food) in self.sims.items()}
         end = clock()
@@ -281,7 +282,7 @@ class Room:
         elif what == "unmark":
             k.unmark(m["probe"], m["at"])
         elif what == "review":
-            k.review(m["cook"], m["verdict"], m.get("note", ""))
+            k.review(m["cook"], m["verdict"], m.get("note", ""), **{w: m[w] for w in ("aim", "food") if w in m})
         elif what == "jump":
             self.jump(m["seconds"])
         elif what == "on":
@@ -341,9 +342,9 @@ class Room:
     def cook(self, what, m, now):
         k, key = self.k, m["probe"]
         if what == "start":
-            k.start(key, m["food"], m.get("alert"), m.get("phones", []), "Alex", now)
+            k.start(key, m["food"], m.get("alert"), m.get("phones", []), "Alex", now, m.get("plate"))
         elif what == "change":
-            k.change(key, **{w: m[w] for w in ("food", "alert", "phones") if w in m})
+            k.change(key, **{w: m[w] for w in ("food", "alert", "plate", "phones") if w in m})
         elif what == "out":
             k.out(key, now)
             if key in self.sims:
@@ -443,6 +444,8 @@ async def changed(request):
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Cook, simulated</title>
 <style>html, body { margin: 0; background: #070707; } #keys { position: fixed; right: 60px; top: 6px; z-index: 99; display: flex; gap: 4px; } #keys button { font: 12px sans-serif; padding: 4px 7px; background: #333; color: #ccc; border: 0; border-radius: 6px; }
+/* the edges of a real phone, handed on as Home Assistant does it */
+:root { --safe-area-inset-top: env(safe-area-inset-top, 0px); --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px); --safe-area-inset-left: env(safe-area-inset-left, 0px); --safe-area-inset-right: env(safe-area-inset-right, 0px); --safe-area-content-inset-left: var(--safe-area-inset-left); --safe-area-content-inset-right: var(--safe-area-inset-right); }
 .safe { --safe-area-inset-top: 59px; --safe-area-inset-bottom: 34px; } .padded { padding: 59px 0 34px; background: #ddd; }
 .cards { box-sizing: border-box; min-height: 100vh; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; align-content: start; font: 14px system-ui, sans-serif; background: var(--back); }
 .light { --back: #fafafa; --primary-text-color: #141414; --secondary-text-color: #5e5e5e; --divider-color: #0000001f; --card-background-color: #fff; --primary-color: #009ac7; --error-color: #c62828; --warning-color: #b26a00; }

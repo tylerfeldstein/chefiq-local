@@ -16,7 +16,8 @@ def cut(s):
 
 crust = lambda x, y, z: rough(x, y, z, SEED, .15, .11, .085, .05)
 side = lambda state, Mat: fresh(Mat, cap=1.0) if state == 'raw' else crusted(Mat, BARK, BARK_FAT, cap=1.6, oil=.55, depth=.09, size=2.3)
+YOUNG = .45
 rim = bark
 wet = lambda x, y: x * 0
 late = lambda x, y: juice(x, y, 63, -1.6, 3.6, 1.)
-dress = lambda state, v, out, b: season(b, v, out, 520 if state == 'raw' else 900, 300 if state == 'raw' else 520, 8 if state == 'raw' else 60)
+dress = lambda state, v, out, b: season(b, v, out, *((520, 300, 8) if state in ('raw', 'set') else (900, 520, 60)))

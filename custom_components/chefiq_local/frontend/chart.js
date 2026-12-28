@@ -1,14 +1,17 @@
 // The charts of one probe: the food above, what happened in the middle, the air below, all on one clock. Each panel has a straight scale of its own,
 // so a slope in it means the same everywhere. A finger that moves sideways reads a moment, two fingers zoom time, up and down stays with the page.
 // The views "20", "60" and "all" are the cook, "rest" counts from the moment it came out, "inside" is a heat map along the needle.
-import { agree, began, core, dips, edge, gaps, hope, middle, outside, pull, rate, restState, trend, whole } from "./numbers.js";
+import { began, core, dips, edge, gaps, hope, middle, outside, pull, rate, restState, trend, whole } from "./numbers.js";
 import { ago, between, brief, by as amount, clock, degrees, goal as aim, hour, inCelsius, inside as back, more, offset, range as within, shown as shownOf, shownBy, signature, span, t as say, weekday } from "./words.js";
 
-// Told apart by colour-blind eyes too (OKLab distance 10 or more under deuteranopia and protanopia), and all readable on #181818
-export const COLOURS = ["#8468e8", "#f573b0", "#35b7e6", "#ffe529"], AIR = "#ee6c10";
+// The middle is the line that counts, so it is nearly white. The other sensors are browned from the inside to the outside, like the food itself: they
+// differ in how light they are, which colour-blind eyes see too
+const BROWNED = ["#e0c49a", "#c2935a", "#a8743c"];
+export const MIDDLE = "#f5f5f1", AIR = "#ee6c10", tones = (spot) => { let n = 0; return [0, 1, 2, 3].map((i) => (i === spot ? MIDDLE : BROWNED[n++] ?? BROWNED[2])); };
+let COLOURS = tones(0);   // of the chart that is being drawn
 const RED = "#ff5961", PAPER = "#f5f5f1", QUIET = "#a8a8a3", CARD = "#181818";
 const LEFT = 40, ROOM = 92, RAIL = 34, AXIS = 22, STRIP = 44;   // px: the scale's numbers, the labels after the last reading, the marks, the clock, the overview
-const SHORT = 300, STAY = 20000, QUICK = 340, BEAT = 20000, HOLE = 420;     // s: the shortest window; ms: how long a read moment stays, a change of view takes, how often time moves on without readings; s: a sensor that is missing for longer is gone
+const SHORT = 300, STAY = 4000, QUICK = 340, BEAT = 20000, HOLE = 420;     // s: the shortest window; ms: how long a read moment stays, a change of view takes, how often time moves on without readings; s: a sensor that is missing for longer is gone
 const known = (v) => v != null && Number.isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), px = (v) => Math.round(v * 10) / 10;
 const safe = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 // How wide a text will be. It is measured in the chart itself, because only there the font and its figures of equal width are the right ones
@@ -39,15 +42,16 @@ const CSS = `
 .cc[data-tiny] .cc-read { gap: 0 5px; grid-template-columns: minmax(max-content, 74px) minmax(max-content, 1fr) minmax(max-content, .9fr) minmax(max-content, 1.2fr) 44px; } .cc[data-tiny] .cc-now { width: 44px; } .cc[data-tiny] .cc-read b { font-size: 16px; letter-spacing: -.03em; }
 .cc-dots { display: none; } .cc[data-wide] .cc-read:not([data-fit="2"], [data-fit="3"], [data-fit="4"]) { grid-template-columns: minmax(max-content, 92px) minmax(max-content, 62px) minmax(max-content, 58px) minmax(max-content, 70px) minmax(max-content, 1fr) 50px; } .cc[data-wide] .cc-dots { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-evenly; align-items: center; gap: 0 10px; height: 44px; }
 .cc[data-wide] .cc-read[data-fit="1"] .cc-dots { grid-template-columns: repeat(2, max-content); } .cc[data-wide] .cc-read:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .cc-dots { display: none; } .cc-read[data-fit="4"] { grid-template-columns: minmax(max-content, 1.35fr) minmax(max-content, 1fr) minmax(max-content, .9fr) 44px !important; } .cc-read[data-fit="4"] [data-k=rate] { display: none; } .cc-dots > div { display: flex; align-items: center; gap: 4px; } .cc-dots > [hidden] { display: none; } .cc-dots b { font-size: 16px; line-height: 22px; font-weight: 650; letter-spacing: -.01em; }
-.cc i { flex: none; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: inset 0 0 0 2px var(--c); color: #0a0a0a; font-style: normal; font-size: 12px; font-weight: 750; line-height: 1; } .cc i.off { background: none; color: var(--c); }
+.cc i { flex: none; color: var(--c); font-style: normal; font-size: 14px; font-weight: 650; line-height: 1; }
 .cc .old { color: #ffb020; }
-.cc-now { width: 50px; height: 44px; padding: 0; text-align: center; border: 0; border-radius: 12px; font: inherit; font-weight: 680; color: #fff; background: #e50914; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cc-now { width: 50px; height: 44px; padding: 0; text-align: center; border: 0; border-radius: 12px; font: inherit; font-weight: 680; color: #0a0a0a; background: ${PAPER}; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .cc-plot { position: relative; } .cc-plot svg { position: absolute; inset: 0; display: block; overflow: visible; pointer-events: none; } .cc-glass { position: absolute; inset: 0; touch-action: pan-y; cursor: crosshair; -webkit-tap-highlight-color: transparent; }
 .cc-strip { position: absolute; left: 0; right: 0; bottom: 0; height: ${STRIP}px; touch-action: pan-y; cursor: grab; -webkit-tap-highlight-color: transparent; } .cc-marks button { position: absolute; width: 36px; height: 44px; margin: -22px 0 0 -18px; padding: 0; border: 0; background: none; pointer-events: none; }
 .cc :focus-visible { outline: 3px solid ${PAPER}; outline-offset: 1px; border-radius: 8px; } .cc[data-touch] .cc-glass:focus-visible, .cc[data-touch] .cc-strip:focus-visible { outline: 0; }
-.cc svg text { font-size: 13px; font-weight: 500; fill: ${QUIET}; } .cc svg .m { text-anchor: middle; } .cc svg .e { text-anchor: end; } .cc svg .p { fill: ${PAPER}; font-weight: 650; } .cc svg .h { paint-order: stroke; stroke: ${CARD}; stroke-width: 4px; stroke-linejoin: round; } .cc svg .r { fill: ${RED}; font-weight: 700; } .cc svg .n { fill: #0a0a0a; font-weight: 750; font-size: 12px; text-anchor: middle; } .cc svg .v { fill: ${PAPER}; font-weight: 700; font-size: 14px; }
+.cc svg text { font-size: 13px; font-weight: 500; fill: ${QUIET}; } .cc svg .m { text-anchor: middle; } .cc svg .e { text-anchor: end; } .cc svg .p { fill: ${PAPER}; font-weight: 650; } .cc svg .h { paint-order: stroke; stroke: ${CARD}; stroke-width: 4px; stroke-linejoin: round; } .cc svg .r { fill: ${RED}; font-weight: 700; } .cc svg .n { font-weight: 650; font-size: 13px; } .cc svg .v { fill: ${PAPER}; font-weight: 700; font-size: 14px; }
 .cc-plot > svg:first-child text.h { transition: opacity .15s; } .cc[data-reading] .cc-plot > svg:first-child text.h { opacity: .22; }
 .cc-say { margin: 8px 0 0; min-height: 24px; color: ${QUIET}; text-wrap: pretty; }
+.cc[data-low] .cc-say { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 .cc-pen { position: absolute; visibility: hidden; white-space: nowrap; } .cc-table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }`;
 
 const STATES = new WeakMap();
@@ -83,7 +87,7 @@ const kindOf = (view) => (view === "rest" || view === "inside" ? view : "cook");
 function setup(host) {
   const root = document.createElement("div"); root.className = "cc";
   const cell = (key) => `<div data-k="${key}"><span></span><b></b></div>`;
-  root.innerHTML = `<style>${CSS}</style><div class="cc-read" hidden>${["time", "middle", "air", "rate"].map(cell).join("")}<div class="cc-dots">${COLOURS.map((c, i) => `<div style="--c:${c}"><i>${i + 1}</i><b></b></div>`).join("")}</div><button type="button" class="cc-now"></button></div>
+  root.innerHTML = `<style>${CSS}</style><div class="cc-read" hidden>${["time", "middle", "air", "rate"].map(cell).join("")}<div class="cc-dots">${COLOURS.map(() => "<div><i></i><b></b></div>").join("")}</div><button type="button" class="cc-now"></button></div>
     <div class="cc-plot"><svg></svg><svg></svg><svg style="visibility:hidden"><text style="font-weight:690"></text></svg><div class="cc-glass" role="slider" tabindex="0"></div><div class="cc-marks"></div><div class="cc-strip" role="slider" tabindex="0"></div></div><p class="cc-say"></p><table class="cc-table"></table><span class="cc-pen" aria-hidden="true">0000 heard</span>`;
   for (const el of root.querySelectorAll(".cc-read > div, svg")) el.setAttribute("aria-hidden", "true");
   host.replaceChildren(root);
@@ -156,7 +160,7 @@ const away = (st) => st.own?.from != null && (st.own.to < st.k.now || st.own.fro
 // ---- sizes ----
 function sizes(st, d) {
   const w = Math.max(160, Math.round(st.host.clientWidth)), broad = w >= 600, small = w < 420, inside = st.kind === "inside";
-  const h = Math.max(inside ? 270 : 200, Math.round((st.o.height ?? (w < 520 ? 378 : 448)) - (small ? 48 : 28))), lay = { w, h, broad, small, right: inside ? w - 48 : w - 4, strip: d && zoomed(st, d) };
+  const h = st.o.low ? Math.max(130, Math.round(st.o.height)) : Math.max(inside ? 270 : 200, Math.round((st.o.height ?? (w < 520 ? 378 : 448)) - (small ? 48 : 28))), lay = { w, h, broad, small, right: inside ? w - 48 : w - 4, strip: d && zoomed(st, d) };
   lay.wide = lay.right - LEFT;
   return lay;
 }
@@ -226,7 +230,7 @@ function draw(st, change = false) {
   st.lay = sizes(st, d);
   const p = panels(st, d), r = st.kind === "inside" ? {} : range(st, d, p), want = { ...d, ...p, ...r, kind: st.kind }, was = st.shown;
   if (st.root.dataset.wide !== undefined !== st.lay.broad) st.root.toggleAttribute("data-wide", st.lay.broad);
-  st.root.toggleAttribute("data-tiny", st.lay.w < 330); st.plot.style.height = `${st.lay.h}px`; st.strip.hidden = !st.lay.strip; st.glass.style.bottom = st.lay.strip ? `${STRIP + 6}px` : 0;
+  st.root.toggleAttribute("data-tiny", st.lay.w < 330); st.root.toggleAttribute("data-low", !!st.o.low); st.plot.style.height = `${st.lay.h}px`; st.strip.hidden = !st.lay.strip; st.glass.style.bottom = st.lay.strip ? `${STRIP + 6}px` : 0;
   for (const svg of [st.base, st.over]) { svg.setAttribute("viewBox", `0 0 ${st.lay.w} ${st.lay.h}`); svg.setAttribute("width", st.lay.w); svg.setAttribute("height", st.lay.h); }
   cancelAnimationFrame(st.frame);
   const other = was && kindOf(was.kind) !== kindOf(st.kind), jump = !was || other || calm() || st.busy;
@@ -242,7 +246,7 @@ function nothing(st) {
   st.base.innerHTML = `<text class="m" style="font-size:15px" x="${st.lay.w / 2}" y="${st.lay.h / 2}">${say("chart.begins")}</text>`; st.say.textContent = ""; readout(st);
 }
 function show(st, s) {
-  pen = st.pen; lone = st.o.sensors < 2;
+  pen = st.pen; lone = st.o.sensors < 2; COLOURS = tones(st.k.spot);
   st.shown = s;
   st.x = (t) => LEFT + ((t - s.from) / (s.to - s.from)) * st.lay.wide; st.time = (x) => s.from + ((x - LEFT) / st.lay.wide) * (s.to - s.from); st.y = (v) => s.top + ((s.hi - v) / (s.hi - s.lo)) * s.food; st.ya = (v) => (s.share ? st.y(v) : s.airTop + ((s.ahi - v) / (s.ahi - s.alo)) * s.air);
   st.boxes = []; st.ink = [];
@@ -286,8 +290,8 @@ function thin(st, points) {
 }
 const stroke = (d, colour, width, more = "") => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round" ${more}/>`;
 const rule = (x1, y1, x2, y2, colour, width = 1, more = "") => `<line x1="${px(x1)}" y1="${px(y1)}" x2="${px(x2)}" y2="${px(y2)}" stroke="${colour}" stroke-width="${width}" ${more}/>`;
-const disc = (x, y, i, hollow) => `<circle cx="${px(x)}" cy="${px(y)}" r="9" fill="${hollow ? CARD : COLOURS[i]}" stroke="${hollow ? COLOURS[i] : CARD}" stroke-width="1.5"/><text class="n" x="${px(x)}" y="${px(y + 4.3)}"${hollow ? ` style="fill:${COLOURS[i]}"` : ""}>${lone ? "" : i + 1}</text>`;
-const pill = (x, y, text, colour, i, dull) => { const w = wide(text, 14) + (i == null ? 16 : 34); return `<rect x="${px(x)}" y="${px(y - 12)}" width="${px(w)}" height="24" rx="12" fill="#262626" stroke="${colour}" stroke-width="1.5"/>${i == null ? "" : `<circle cx="${px(x + 12)}" cy="${px(y)}" r="8" fill="${colour}"/><text class="n" x="${px(x + 12)}" y="${px(y + 4.3)}">${i + 1}</text>`}<text class="v e" x="${px(x + w - 8)}" y="${px(y + 5)}"${dull ? ` style="fill:${QUIET}"` : ""}>${text}</text>`; };
+const disc = (x, y, i, hollow) => (lone ? "" : `<text class="n" x="${px(x - 9)}" y="${px(y + 4.5)}" style="fill:${hollow ? QUIET : COLOURS[i]}">${safe(say(`spot.${i}`))}</text>`);   // which sensor it is, in the colour of its line
+const pill = (x, y, text, colour, dull) => { const w = wide(text, 14) + 16; return `<rect x="${px(x)}" y="${px(y - 12)}" width="${px(w)}" height="24" rx="12" fill="#262626" stroke="${colour}" stroke-width="1.5"/><text class="v e" x="${px(x + w - 8)}" y="${px(y + 5)}"${dull ? ` style="fill:${QUIET}"` : ""}>${text}</text>`; };
 const beyond = (x, y, real, colour) => { const up = real < y ? 1 : -1; return stroke(`M${px(x - 4.5)} ${px(y + 2.5 * up)}L${px(x)} ${px(y - 2.5 * up)}L${px(x + 4.5)} ${px(y + 2.5 * up)}`, colour, 2); };   // this one is above or below what the panel shows
 const hatch = (id, colour = "#ffffff14") => `<pattern id="${id}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="7" fill="${colour}"/></pattern>`;
 
@@ -355,7 +359,7 @@ function cook(st) {
   // that is led back over the lines would name the wrong moment
   const at = x(k.last), seen = k.last >= s.from && k.last <= s.to, lx = at + 9;
   if (seen && lx > right - ROOM + 14) {
-    const tight = Math.min(lx, right - 18), ends = [...lines, ...(air.length ? [{ points: air, to: ya, away: !s.share }] : [])].filter((l) => l.points.at(-1)[0] >= k.last - 600).map((l) => { const p = l.points.at(-1); return { l, x: x(p[0]), at: l.to(p[1]), y: l.to(p[1]), h: l.i == null ? 8 : 20, colour: l.i == null ? AIR : COLOURS[l.i] }; });
+    const tight = Math.min(lx, right - 32), ends = [...lines, ...(air.length ? [{ points: air, to: ya, away: !s.share }] : [])].filter((l) => l.points.at(-1)[0] >= k.last - 600).map((l) => { const p = l.points.at(-1); return { l, x: x(p[0]), at: l.to(p[1]), y: l.to(p[1]), h: l.i == null ? 8 : 20, colour: l.i == null ? AIR : COLOURS[l.i] }; });
     apart(ends.filter((e) => !e.l.away), s.top - 4, floor + 4); apart(ends.filter((e) => e.l.away), s.airTop - 3, end + 3);
     for (const e of ends) {
       const named = e.l.i != null, shows = e.l.away || (e.at > s.top - 3 && e.at < floor + 3); if (shows && named && (Math.abs(e.to - e.at) > 1 || tight - e.x > 4)) top += rule(e.x, e.at, tight + 3, e.to, e.colour, 1.3, `opacity=".8"`);
@@ -371,18 +375,18 @@ function cook(st) {
       const p = i.air ? air.at(-1) : i.l && last(i.l), colour = i.air ? AIR : i.l && COLOURS[i.l.i]; if (!p) continue;
       const ex = x(p[0]), ey = y(p[1]), inPlot = ey > s.top - 3 && ey < floor + 3;
       if (inPlot) top += (Math.abs(i.to - ey) > 1.5 || lx - ex > 4 ? rule(ex, ey, lx + 3, i.to, colour, 1.3, `opacity=".8"`) : "") + `<circle cx="${px(ex)}" cy="${px(ey)}" r="${i.l === heart ? 5 : 3.6}" fill="${quiet ? CARD : colour}" stroke="${quiet ? colour : CARD}" stroke-width="1.5"/>`;
-      if (i.air || i.l === heart) { top += pill(lx, i.to, degrees(p[1], 1), quiet ? "#6a6a66" : colour, i.air || lone ? null : i.l.i, quiet); st.boxes.push({ x: lx, y: i.to - 12, w: wide(degrees(p[1], 1), 14) + (i.air || lone ? 16 : 34), h: 24 }); }
-      else { top += disc(lx + 9, i.to, i.l.i, quiet) + (inPlot ? "" : beyond(lx + 27, i.to, ey, colour)); st.boxes.push({ x: lx, y: i.to - 9, w: 18, h: 18 }); }
+      if (i.air || i.l === heart) { top += pill(lx, i.to, degrees(p[1], 1), quiet ? "#6a6a66" : colour, quiet); st.boxes.push({ x: lx, y: i.to - 12, w: wide(degrees(p[1], 1), 14) + 16, h: 24 }); }
+      else { top += disc(lx + 9, i.to, i.l.i, quiet) + (inPlot ? "" : beyond(lx + 38, i.to, ey, colour)); st.boxes.push({ x: lx, y: i.to - 9, w: 18, h: 18 }); }
     }
     if (s.air) {
       const outer = lines.filter((l) => l.away), some = [...(air.length ? [{ y: ya(air.at(-1)[1]), h: 26, p: air.at(-1), colour: AIR }] : []), ...outer.map((l) => ({ y: ya(last(l)[1]), h: 20, p: last(l), colour: COLOURS[l.i], i: l.i }))];
       apart(some, s.airTop - 3, end + 3);
-      for (const i of some) { const ex = x(i.p[0]), ey = ya(i.p[1]); top += rule(ex, ey, lx + 3, i.to, i.colour, 1.3, `opacity=".8"`) + `<circle cx="${px(ex)}" cy="${px(ey)}" r="3.6" fill="${quiet ? CARD : i.colour}" stroke="${quiet ? i.colour : CARD}" stroke-width="1.5"/>` + (i.i == null ? pill(lx, i.to, degrees(i.p[1], 1), quiet ? "#6a6a66" : AIR, null, quiet) : disc(lx + 9 + (air.length && Math.abs(i.to - some[0].to) < 1 ? 70 : 0), i.to, i.i)); }
+      for (const i of some) { const ex = x(i.p[0]), ey = ya(i.p[1]); top += rule(ex, ey, lx + 3, i.to, i.colour, 1.3, `opacity=".8"`) + `<circle cx="${px(ex)}" cy="${px(ey)}" r="3.6" fill="${quiet ? CARD : i.colour}" stroke="${quiet ? i.colour : CARD}" stroke-width="1.5"/>` + (i.i == null ? pill(lx, i.to, degrees(i.p[1], 1), quiet ? "#6a6a66" : AIR, quiet) : disc(lx + 9 + (air.length && Math.abs(i.to - some[0].to) < 1 ? 70 : 0), i.to, i.i)); }
     }
   } else if (s.to < k.last) {   // a window on earlier: only which line is which
     const items = lines.filter((l) => !l.away).map((l) => { const q = l.points.findLast((p) => p[0] <= s.to); return q && { l, y: y(q[1]), h: 20 }; }).filter((i) => i && i.y > s.top - 6 && i.y < floor + 6);
     apart(items, s.top - 4, floor + 4);
-    for (const i of items) { top += disc(right - 9, i.to, i.l.i); st.boxes.push({ x: right - 18, y: i.to - 9, w: 18, h: 18 }); }
+    for (const i of items) { top += disc(right - 23, i.to, i.l.i); st.boxes.push({ x: right - 32, y: i.to - 9, w: 18, h: 18 }); }
   }
 
   // Words in the food panel, each where it is free
@@ -510,7 +514,7 @@ function inside(st) {
   for (const g of k.holes) { const a = Math.max(LEFT, x(g[0])), b = Math.min(right, x(g[1])); if (b - a > 66) out += `<text class="m h" x="${px((a + b) / 2)}" y="${px((top + floor) / 2 + 5)}">${say("not_heard")}</text>`; }
   if (o.out && x(o.out) > LEFT && x(o.out) < right) { const q = x(o.out); out += rule(q, top - (q > LEFT + 120 ? 4 : 0), q, floor, "#ffffff", 1.6) + (q > LEFT + 120 ? `<text class="p m" x="${px(q)}" y="13">${say("chart.out")}</text>` : ""); }
   const now = k.rows.findLast((r) => r[0] <= s.to) ?? k.rows.at(-1);
-  for (const i of all) out += disc(LEFT - 14, ys[i], i, k.away.has(i) || !known(now[2 + i])) + `<text class="v" x="${right + 7}" y="${ys[i] + 5}">${degrees(now[2 + i])}</text>`;
+  for (const i of all) out += disc(LEFT - 26, ys[i], i, k.away.has(i) || !known(now[2 + i])) + `<text class="v" x="${right + 7}" y="${ys[i] + 5}">${degrees(now[2 + i])}</text>`;
   out += `<text x="${LEFT}" y="13">${say("chart.surface")}</text>`;
   s.clock = floor + 17; out += clocks(st, floor, floor, null);
   // What the colours mean
@@ -537,9 +541,9 @@ function profile(st, row) {
   for (const i of ids) {   // the value above its dot, or below or just over the target's line if that runs through it
     const was = usable && known(usable[2 + i]) ? usable[2 + i] : null, change = was == null ? null : now[2 + i] - was, dot = y(now[2 + i]), old = was == null ? null : y(was);
     const free = (base) => base > top && base < top + h + 3 && (goal == null || goal < base - 15 || goal > base + 4) && (old == null || old < base - 17 || old > base + 6), spots = [dot - 14, dot + 25, old == null ? dot - 14 : Math.min(dot, old + 4) - 14, goal == null ? dot - 14 : Math.min(goal - 6, dot - 14)], base = spots.find(free) ?? dot - 14;
-    svg += disc(x(i), dot, i) + `<text class="v m h" x="${px(x(i))}" y="${px(base)}">${degrees(now[2 + i], 1)}</text>` + (change == null ? "" : `<text class="m p" x="${px(x(i))}" y="${top + h + 17}">${more(change, fine)}</text>`);
+    svg += `<circle cx="${px(x(i))}" cy="${px(dot)}" r="5.5" fill="${COLOURS[i]}" stroke="${CARD}" stroke-width="2"/><text class="m" x="${px(x(i))}" y="${top + h + 35}" style="fill:${COLOURS[i]}">${safe(say(`spot.${i}`))}</text><text class="v m h" x="${px(x(i))}" y="${px(base)}">${degrees(now[2 + i], 1)}</text>` + (change == null ? "" : `<text class="m p" x="${px(x(i))}" y="${top + h + 17}">${more(change, fine)}</text>`);
   }
-  return svg + `<text x="${LEFT}" y="${top + h + 35}">${say("chart.tip")}</text><text class="e" x="${lay.w - 4}" y="${top + h + 35}">${say("chart.surface")}</text>`;
+  return svg;
 }
 
 // ---- reading a moment ----
@@ -566,6 +570,7 @@ function leave(st, again = true) { clearTimeout(st.later); if (!st.read) return;
 function reading(st) {
   const { k, o, lay, over } = st, s = st.shown, m = st.read; let svg = "";
   if (!s) return;
+  pen = st.pen; COLOURS = tones(k.spot);
   if (m) {
     const q = st.x(m.at), end = s.kind === "inside" ? s.top + s.food : s.air ? s.airTop + s.air : s.top + s.food;
     if (q >= LEFT - 1 && q <= lay.right + 1) {
@@ -594,7 +599,7 @@ function spell(st) {
   const [a, b] = cells.middle; put(a, say(m.ahead ? "chart.expects.short" : "middle")); put(b, degrees(heart, m.ahead ? 0 : 1));
   const [c, d] = cells.air; put(c, say("air")); put(d, degrees(row?.[1]));
   const [e, f] = cells.rate; put(e, say(since ? "chart.since_out" : "in_10")); put(f, more(!row ? null : since ? (known(heart) ? heart - k.rest.pulled : null) : rate(k.rows, k.spot, m.at), 1));
-  st.dots.forEach((el, i) => { el.hidden = i >= o.sensors; put(el.children[1], degrees(row?.[2 + i], 1)); el.children[0].className = o.hidden.has(i) ? "off" : ""; });
+  st.dots.forEach((el, i) => { el.hidden = i >= o.sensors || o.hidden.has(i) || i === k.spot; el.style.setProperty("--c", COLOURS[i]); put(el.children[0], say(`spot.${i}`)); put(el.children[1], degrees(row?.[2 + i], 1)); });
   put(st.nowKey, say(o.live ? "chart.now" : k.rests === k.rows.at(-1) ? "chart.end" : "chart.to_top"));
 }
 
@@ -604,9 +609,9 @@ function words(st) {
   if (m?.mark) text = k.began && m.mark.at > k.began + 30 && m.mark.kind !== "top" ? say("chart.mark_in", { mark: markWords(m.mark), clock: clock(m.mark.at), span: span(m.mark.at - k.began) }) : `${markWords(m.mark)}, ${clock(m.mark.at)}`;
   else if (m) { const said = (o.said ?? []).findLast((s) => s[0] <= m.at + 60), near = k.marks.find((q) => Math.abs(q.at - m.at) < 45); text = m.hole ? say("chart.not_here") : m.ahead ? (f && m.at >= f.early ? say("chart.goal_when", { goal: aim(o.goal), when: between(f.early, f.late) }) : say("chart.within", { low: degrees(m.ahead[1]), high: degrees(m.ahead[2]) })) : near ? markWords(near) : said && !o.out && said[1] > m.at ? say("chart.then", { clock: clock(said[1]) }) : ""; const old = k.past && st.kind !== "rest" && st.kind !== "inside" ? then(k.past, m.at) : null; if (old != null) text += `${text ? `${text.endsWith(".") ? "" : "."} ` : ""}${say("chart.last_here", { degrees: degrees(old) })}`; }
   else if (o.docked || silent(st)) text = say(o.docked ? "chart.docked" : "chart.quiet", { clock: clock(k.last) });
-  else if (st.kind === "inside") { const e = edge(k.rows, k.spot, { out: o.out }); text = e ? say(e.more < 0 ? "chart.cooler" : "chart.hotter", { n: e.sensor + 1, by: amount(Math.abs(e.more)) }) : ""; }
+  else if (st.kind === "inside") { const e = edge(k.rows, k.spot, { out: o.out }); text = e ? say(e.more < 0 ? "chart.cooler" : "chart.hotter", { by: amount(Math.abs(e.more)) }) : ""; }
   else if (o.out && k.rest) { const r = k.rest; text = [say("chart.came", { degrees: degrees(r.pulled), clock: clock(o.out) }), r.state === "rising" && o.live ? say("chart.rising_still") : r.rise > 0.4 ? say(r.heardAll ? "chart.highest" : "chart.highest_heard", { degrees: degrees(r.highest), clock: clock(r.at) }) : ""].filter(Boolean).join(" "); }
-  else if (f) { const g = agree({ forecast: f, said: o.said }); text = `${say("chart.goal_when", { goal: aim(o.goal), when: between(f.early, f.late) })}.${g && g.word !== "steady" ? ` ${say("chart.moved", { now: brief(g.now), span: span(k.now - g.then), was: brief(g.was) })}` : ""}`; }
+  else if (f) text = `${say("chart.goal_when", { goal: aim(o.goal), when: between(f.early, f.late) })}.`;
   else if (known(k.fact)) { const t = k.rate; text = Math.abs(k.fact) < 0.5 ? (core(k.rows.at(-1), k.spot) < core(k.rows[0], k.spot) + 3 ? say("chart.cold") : say("chart.still")) : say(`chart.${k.fact > 0 ? "rises" : "falls"}${t && t !== "steady" ? `.${t}` : ""}`, { by: amount(Math.abs(k.fact), Math.abs(shownBy(k.fact)) < 9.95 ? 1 : 0) }); }
   // While a finger moves, a second line may come and go. The place for it stays, so nothing below jumps
   const grown = m ? st.say.offsetHeight : 0; st.say.style.minHeight = grown > 30 ? `${grown}px` : ""; put(st.say, text);
@@ -619,14 +624,14 @@ function voices(st) {
   const parts = [m || !o.live ? `${clock(at)}${o.live ? `, ${at > k.now + 30 ? say("chart.later", { span: span(at - k.now) }) : ago(k.now - at)}` : ""}` : k.now - last[0] >= 60 ? say("heard", { ago: ago(k.now - last[0]) }) : say("chart.now")];
   if (m?.mark) parts.push(markWords(m.mark));
   if (m?.ahead) parts.push(say("chart.expects", { degrees: told(m.ahead[0]) })); else if (!row) parts.push(say("not_heard"));
-  else { const heart = core(row, k.spot); if (known(heart)) parts.push(say("say.middle", { degrees: told(heart) })); if (known(row[1])) parts.push(say("say.air", { degrees: told(row[1]) })); for (const i of tipsOf(st)) if (i !== k.spot && known(row[2 + i])) parts.push(say("say.sensor", { n: i + 1, degrees: told(row[2 + i]) })); }
+  else { const heart = core(row, k.spot); if (known(heart)) parts.push(say("say.middle", { degrees: told(heart) })); if (known(row[1])) parts.push(say("say.air", { degrees: told(row[1]) })); for (const i of tipsOf(st)) if (i !== k.spot && known(row[2 + i])) parts.push(say("say.sensor", { n: say(`spot.${i}`), degrees: told(row[2 + i]) })); }
   const set = (el, name, v) => { if (el.getAttribute(name) !== String(v)) el.setAttribute(name, v); }, minute = (t) => Math.round((t - k.start) / 60);
   set(glass, "aria-label", say("chart.moment")); set(strip, "aria-label", say("chart.part"));
   set(glass, "aria-valuemin", 0); set(glass, "aria-valuemax", Math.max(1, minute(Math.max(k.now, ahead(st)?.likely ?? 0)))); set(glass, "aria-valuenow", clamp(minute(at), 0, 1e6)); set(glass, "aria-valuetext", parts.join(", "));
   if (st.lay.strip) { const a = entire(st); set(strip, "aria-valuemin", 0); set(strip, "aria-valuemax", 100); set(strip, "aria-valuenow", Math.round(clamp((s.from - a.from) / Math.max(1, a.to - a.from - s.to + s.from), 0, 1) * 100)); set(strip, "aria-valuetext", say("from_to", { from: clock(s.from), to: clock(Math.min(s.to, k.now)) })); }
   const key = `${st.key.split(",")[1]},${Math.floor((last[0] - k.start) / 600)},${o.out},${k.spot},${signature()}`;
   if (st.tabled === key) return;
-  st.tabled = key; const all = tipsOf(st), one = all.length < 2; let html = `<caption>${say("chart.table")}</caption><tr><th>${say("table.time")}</th><th>${say("middle")}</th><th>${say("air")}</th>${one ? "" : all.map((i) => `<th>${say("sensor", { n: i + 1 })}</th>`).join("")}</tr>`;
+  st.tabled = key; const all = tipsOf(st), one = all.length < 2; let html = `<caption>${say("chart.table")}</caption><tr><th>${say("table.time")}</th><th>${say("middle")}</th><th>${say("air")}</th>${one ? "" : all.map((i) => `<th>${safe(say(`spot.${i}`))}</th>`).join("")}</tr>`;
   for (let t = k.start; t <= last[0]; t += 600) { const r = nearest(k.rows, t), here = Math.abs(r[0] - t) < 300; html += `<tr><th>${clock(t)}</th>${here ? [core(r, k.spot), ...r.slice(1, one ? 2 : 2 + all.length)].map((v) => `<td>${degrees(v)}</td>`).join("") : `<td colspan="${one ? 2 : 2 + all.length}">${say("not_heard")}</td>`}</tr>`; }
   st.table.innerHTML = html;
 }
@@ -672,7 +677,7 @@ function hands(st) {
     if (one?.id !== e.pointerId) return;
     const o = one; one = null;
     if (e.type === "pointercancel") { if (o.reads && !o.was) leave(st); else if (o.was) { st.read = o.was; reading(st); tell(st); hold(st); } return; }   // the page scrolls
-    st.hover = false; if (!o.reads) tapped(...at(e)); hold(st);
+    st.hover = false; if (!o.reads) { const [x, y] = at(e), touch = e.pointerType !== "mouse"; if (touch && Math.abs(y - st.railY) >= 26 && st.kind !== "inside") return o.was ? leave(st) : undefined; tapped(x, y); } hold(st);   // a finger that only touched the chart in passing reads nothing
   };
   glass.addEventListener("pointerup", up); glass.addEventListener("pointercancel", up);
   glass.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && st.hover) { st.hover = false; leave(st); } });

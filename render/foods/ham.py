@@ -34,7 +34,12 @@ def glazed(Mat, state):
     return g.set(Base_Color=c, Roughness=g.add(.42, g.mul(wet, -.12)), Coat_Weight=g.mul(wet, .9), Coat_Roughness=.09, Specular_IOR_Level=.45, Subsurface_Weight=.25, Subsurface_Radius=(1., .35, .12), Subsurface_Scale=.10, Normal=g.bump(g.add(n, g.mul(fine, .3)), .035, .6))
 
 
-side = lambda state, Mat: glazed(Mat, state)
+side = lambda state, Mat: glazed(Mat, state); YOUNG = .5
+
+
+def set_(Mat):
+    """The sugar has melted and runs, the rind takes its colour."""
+    g = glazed(Mat, 'raw'); c = g.b.inputs['Base Color'].links[0].from_socket; r = g.n('SeparateColor', i_0=c).node.outputs; return g.set(Base_Color=g.n('CombineColor', i_0=g.mul(r[0], .86), i_1=g.mul(r[1], .66), i_2=g.mul(r[2], .46)), Coat_Weight=.9, Coat_Roughness=.10, Subsurface_Weight=.35)
 rim = lambda g, state, fat, crust=rim: crust(g, state, fat, raw=((.32, .11, .11), (.42, .16, .15)))
 wet = lambda x, y: juice(x, y, 65, -1.6, 3.6, .7)
 

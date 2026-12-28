@@ -102,8 +102,7 @@ Open **Phones** on the page, select **Test the alarm**, and answer **No**. It th
 
 If the test rings and the roast didn't:
 
-- Was the phone marked in the sheet of the target? The button on the page says **Target 125°**, and in the sheet you see who
-  rings.
+- Was the phone marked in the sheet of the target? Select **Target** on the page, and above the red button you see who rings.
 - Did the food reach the target by two readings in a row? If the thermometer was silent at that moment, nothing could ring. You
   would have got "no word from Probe 1" after ten minutes.
 - Did you start it with the action `chefiq_local.start` and `phones: false`?
@@ -119,7 +118,7 @@ On an iPhone a card is taken away by the system after several hours. The alarm c
 
 - **Time follows soon.** It needs a few minutes of readings.
 - **There's only a range.** The heat hasn't reached the middle yet, so one single time would be a guess.
-- **The air is not hot enough.** With this oven the food won't get to its target. Turn it up, or choose a lower target.
+- **Not hot enough.** With this oven the food won't get to its target. Turn it up, or choose a lower target.
 - **It jumps.** You opened the door, turned the oven up, or the food stands still, as brisket does. The forecast assumes that
   the air stays as it was for the last 15 minutes.
 - **It's off all the time.** Is the tip in the middle? If all four sensors aren't in the food, it has less to go on. [How it

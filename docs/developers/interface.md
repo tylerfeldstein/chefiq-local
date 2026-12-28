@@ -53,18 +53,20 @@ A cook in `now.cooks`:
 |---|---|
 | `id`, `probe`, `food`, `by`, `began`, `entered` | What it is, who began it, and when |
 | `stage` | `cooking`, `soon`, `reached` or `out` |
-| `alert`, `phones` | The target, and the phones that ring |
+| `alert`, `phones` | The temperature at which it rings, and the phones that ring |
+| `plate`, `rise` | The temperature wanted after resting, or `null` if `alert` was chosen itself. `rise` is how far the food is expected to go on rising once it is out. While it cooks, `alert` follows from the two. |
 | `out`, `pulled`, `peak`, `bare`, `by_itself` | When it came out, at what temperature, the highest since, since when the probe is out of the food, and whether nobody pressed it |
 | `forecast` | `null`, or `{at, early, likely, late, rough, curve: [[moment, middle, low, high]], rest: {low, likely, high, after}}` |
 | `rest` | The rise once it's out: `null`, `{}` if it couldn't be worked out, or `{low, likely, high, after}` |
 | `said` | What the forecast said earlier: `[[moment, ready at]]` |
+| `still`, `going` | Since when it stands still, or `null`. When the air falls and does not come back: `{since, was}`, the moment and the air before that, otherwise `null` |
 | `spot`, `outside`, `stalled`, `seen`, `marks` | The sensor in the middle, sensors that stick out, whether it stands still, whether its beginning was seen, and the notes as `[{at, kind, text}]` |
 
 A base station in `now.stations` has `key`, `name`, `use`, `connected`, `heard`, `signal`, `via`, `probes`, and `address` for
 administrators.
 
 A cook in `past` has `id`, `probe`, `number`, `name`, `color`, `food`, `by`, `began`, `out`, `ended`, `alert`, `pulled`, `peak`,
-`spot`, `marks`, `rest`, `gaps: [[from, to]]`, `cut` (it ends because the thermometer fell silent), `seen`, `verdict`, `note`
+`spot`, `marks`, `rest`, `gaps: [[from, to]]`, `cut` (it ends because the thermometer fell silent), `seen`, `verdict`, `note`, `plate`, `aim` (what somebody wants the next time)
 and `curve: [[second, air, tip 1, tip 2, tip 3, tip 4]]`.
 
 ### seek
@@ -82,13 +84,13 @@ For everybody. The answer is `{press: number}`, which `undo` takes for 60 second
 
 | Command | Fields | Refusals |
 |---|---|---|
-| `start` | `probe`, `food`, `alert`, `phones` | `no_probe`, `busy`, `no_food` |
-| `change` | `probe`, and what changes of `food`, `alert`, `phones` | `over`, `no_food` |
+| `start` | `probe`, `food`, `alert` or `plate`, `phones` | `no_probe`, `busy`, `no_food` |
+| `change` | `probe`, and what changes of `food`, `alert` or `plate`, `phones` | `over`, `no_food` |
 | `out`, `back`, `end` | `probe` | `over` |
 | `undo` | `probe`, `press` | `changed`, `too_late` |
 | `mark` | `probe`, `kind`, `text` | `over` |
 | `unmark` | `probe`, `at` | `over` |
-| `review` | `cook`, `verdict` (`null`, `under`, `right` or `over`), `note` | |
+| `review` | `cook`, `verdict` (`null`, `under`, `right` or `over`), `note`, and if wanted `aim` and `food` | |
 | `forget` | `cook` | |
 
 For administrators:
