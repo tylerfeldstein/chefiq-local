@@ -15,8 +15,8 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "unit"))
 from alone import forecast, kitchen, oven   # noqa: E402
 
-ROAST = {"radius": 6, "oven": 325, "into": 4800}
-STEAK = {"radius": 3, "oven": 400, "into": 2100, "out": 1520}
+ROAST = {"radius": 5, "oven": 225, "into": 4800}
+STEAK = {"radius": 2.2, "oven": 225, "into": 2100, "out": 1520}
 BEFORE = (("turkey", 7.5, 325, 165, 1.6, 12), ("salmon", 2, 400, 125, 0.6, 5), ("bread", 5.5, 400, 200, 1.5, 2))   # food, radius, oven, target, shape, days ago
 
 
@@ -32,7 +32,8 @@ def follow(k, key, food, target, rows, began, until, out=None):
             k.start(key, food, target, [], "Somebody", now)
         if out and t >= out and not k.cooks[key]["out"]:
             k.out(key, now)
-            k.rest_answer(k.cooks[key], forecast.carryover(k.rest_question(k.cooks[key])))
+            if question := k.rest_question(k.cooks[key]):
+                k.rest_answer(k.cooks[key], forecast.carryover(**question))
         k.tick(now)
         if key not in k.cooks:
             return

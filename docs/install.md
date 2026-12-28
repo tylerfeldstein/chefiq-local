@@ -80,7 +80,7 @@ This does the same without the Marketplace and without a GitHub account. You the
 You then have an entry called **Cook** with your thermometer in it, and the page **Cook** is in the sidebar. This is how it
 looks once something is in the oven:
 
-<img src="images/house/sidebar.webp" width="820" alt="Home Assistant with the entry Cook in its sidebar. The page shows a beef roast at 113 degrees and a steak that has rested for 10 minutes.">
+<img src="images/house/sidebar.webp" width="820" alt="Home Assistant with the entry Cook in its sidebar. The page shows a beef roast at 116 degrees and a steak that has rested for 10 minutes.">
 
 Adding a thermometer connects to nothing. It only puts it on the list of those that you want to see here, which keeps the ones
 of your neighbors out.
