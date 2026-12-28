@@ -9,7 +9,10 @@ from shapes import *
 
 W, H = 1200, 640; DOWN = -40 / W   # the camera looks this much lower than its middle: less empty dark above the food
 CAM = Vector((0, 0, .42)) + Vector((0, -math.cos(math.radians(16)), math.sin(math.radians(16)))) * 40.6; LOOK = (Vector((0, 0, .42)) - CAM).to_track_quat('-Z', 'Y'); LENS = 85
-SLOPE = math.tan(math.radians(3)); MID = -.4; POINT = -4.32; SENSORS = (-3.92, -1.52, .88, 3.28); AIR = 6.75; RADIUS = .20
+SLOPE = math.tan(math.radians(3)); MID = -.4; POINT = -4.32; AIR = 6.95; RADIUS = .20
+INCH = 8.62 / 3.05   # The steel of the real one is 3.05 inches long from its point to the collar. Its marks and sensors lie here at the same parts of the length
+SENSORS = tuple(round(POINT + i * INCH, 3) for i in (.5, 1., 1.5, 2.))   # each at one of the marks
+FELT = (-3.92, -1.52, .88, 3.28)   # the places of the cut, from the middle to near the surface, that get the colour of what the four sensors say
 SUNK = .06   # how far the middle of the steel lies behind the cut
 needle_z = lambda x: SLOPE * (x - MID)
 
@@ -152,14 +155,24 @@ def board(z, wet=None, bright=False, juice=(.034, .0042, .0026)):
             c = bpy.data.collections.new('not the rim'); c.objects.link(o); l.light_linking.receiver_collection = c; c.collection_objects[0].light_linking.link_state = 'EXCLUDE'
 
 
+def marks():
+    """Fine engraved lines at 0.5, 1, 1.5 and 2 inches from the point, and a black band at 2.5: so deep it has to go in. Measured in the maker's side view."""
+    return [(POINT + i * INCH / 2, .011) for i in (1, 2, 3, 4)], (POINT + 2.5 * INCH, .060)
+
+
 def needle(color=None, camera=True):
     """The probe. Without a colour it is only there for its shadow."""
     st = Mat('steel'); p = st.place(); st.set(Base_Color=(.78, .765, .74), Metallic=1., Roughness=st.step(st.noise(p, 3., 3, .5, (.5, 30., 30.)), .3, .7, .13, .22), Normal=st.bump(st.noise(p, 30., 2, .5, (30., 1., 1.)), .004, .25))
     ce = Mat('ceramic'); ce.set(Base_Color=color or (.02, .02, .02), Roughness=.34, Coat_Weight=.55, Coat_Roughness=.07, Specular_IOR_Level=.5, Normal=ce.bump(ce.noise(ce.place(), 3.), .01, .2))
     x = lambda v: v - MID; r = RADIUS; y = SUNK
+    along = st.n('SeparateXYZ', i_0=p).node.outputs[0]; near = lambda at, half, soft: st.step(st.math('ABSOLUTE', st.add(along, -x(at))), half, half + soft, 1., 0.); lines, (band, wide) = marks()
+    line = near(*lines[0], .008)
+    for one in lines[1:]: line = st.math('MAXIMUM', line, near(*one, .008))
+    ring = near(band, wide, .006); steel = next(n for n in st.t.nodes if n.type == 'BSDF_PRINCIPLED').inputs; rough = steel['Roughness'].links[0].from_socket
+    st.set(Base_Color=st.mix(ring, st.mix(st.mul(line, .93), (.78, .765, .74), (.03, .028, .026)), (.012, .012, .013)), Metallic=st.add(1., st.mul(ring, -1.)), Roughness=st.add(rough, st.add(st.mul(line, .30), st.mul(ring, .22))))
     parts = [turned('needle', np.r_[lathe([(x(POINT), 0), (x(POINT) + .03, r * .16), (x(POINT) + .30, r * .78), (x(POINT) + .75, r), (x(4.3), r)]), [(x(4.5), r)]], st, y=y),
              turned('collar', lathe([(x(4.30), r), (x(4.32), .27), (x(4.36), .30), (x(4.54), .30), (x(4.58), .28), (x(4.60), .25), (x(4.62), .25)], 6), st, y=y),
-             turned('end', lathe([(x(4.60), .24), (x(4.62), .33), (x(4.72), .385), (x(5.0), .40), (x(7.3), .40), (x(7.55), .385), (x(7.70), .29), (x(7.75), .12), (x(7.755), 0)]), ce, y=y)]
+             turned('end', lathe([(x(4.60), .24), (x(4.61), .285), (x(4.66), .295), (x(5.25), .285), (x(5.75), .30), (x(6.15), .345), (x(6.50), .385), (x(6.80), .40), (x(7.60), .40), (x(7.70), .392), (x(7.745), .35), (x(7.755), .30), (x(7.756), 0)]), ce, y=y)]
     for o in parts: o.visible_camera = camera
     return parts
 

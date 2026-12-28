@@ -105,7 +105,7 @@ def food(src, dst, name, view):
     spot = (face > .9) & (fat < .15) & (np.abs(Z - STEEL(X)) > .35) & (depth > .6) & (X < 3); light_, gloss_ = ({s: float(np.median(v[spot])) for s, v in x.items()} for x in (light, gloss)); swatch = []
     for t_ in sorted({35, 45, 208} | {a for a, _ in d.LEAN} | {(a[0] + b[0]) / 2 for a, b in zip(d.LEAN, d.LEAN[1:])}):
         k_ = float(smooth(d.TURNS[0], d.TURNS[1], t_)); m_ = lambda v: v['raw'] * (1 - k_) + v['cooked'] * k_; l_ = m_(light_); v = tone(colour(d.LEAN, np.array(float(t_))).ravel() ** (1 + .12 * np.clip(1 - l_, -.3, .8)) * l_ * warm + m_(gloss_) * d.SHINE * float(damp(t_)) * KEY); swatch.append([t_, *(int(round(255 * q)) for q in v)])
-    tile = webp(small(still, 640), f'{dst}/{name}-small.webp', 88); X0 = [np.array(s['px']) for s in view['tips']]; deep = [round(float(depth[int(p[1]), int(p[0])]), 3) for p in X0]
+    tile = webp(small(still, 640), f'{dst}/{name}-small.webp', 88); X0 = [np.array(s['px']) for s in view['felt']]; deep = [round(float(depth[int(p[1]), int(p[0])]), 3) for p in X0]
     print(name, 'sheet', sheet.shape[:2], size // 1024, 'KB, small', os.path.getsize(f'{dst}/{name}-small.webp') // 1024, 'KB, depth of the sensors', deep, 'top', top)
     return dict(file=mark, small=tile, size=[WIDE, y], at=at, deep=deep, light=round(top['light'], 3), gloss=round(top['gloss'] * d.SHINE, 3), warm=[round(float(v), 3) for v in warm], tones=[round(float(np.percentile(young, q)), 3) for q in (12, 88)], turns=d.TURNS, lean=d.LEAN, fat=d.FAT, swatch=swatch, top=round(float(np.where(solid.max(1) > .3)[0].min()) / H, 3), **(dict(extra=d.EXTRA) if 'extra' in at else {}), **(dict(browns=d.BROWNS) if hasattr(d, 'BROWNS') else {}), **(dict(through=d.THROUGH) if hasattr(d, 'THROUGH') else {}), line=d.LINE, still=d.STILL)
 
@@ -124,7 +124,7 @@ if __name__ == '__main__':
             for c in ('black', 'yellow'):
                 a = exr(f'{src}/probes/{c}.exr'); al = a[..., 3:].clip(0, 1); x0, y0, x1, y1 = b = box(al[..., 0] > .004, 2); cut = np.sqrt(np.clip(exr(f'{src}/probes/{c}-cut.exr')[..., :1] / np.maximum(al, .02) / 1.4, 0, 1)); cut = np.concatenate([cut] * 3 + [cut * 0 + 1], -1); rgb = tone(a[..., :3] / np.maximum(al, .02), .95); made['probes'][c] = dict(file=webp(np.concatenate([np.concatenate([rgb, al], -1)[y0:y1, x0:x1], cut[y0:y1, x0:x1]]), f'{dst}/{c}.webp', 90, '-alpha_q', '100'), at=[x0, y0, x1 - x0, y1 - y0]); print(c, os.path.getsize(f'{dst}/{c}.webp') // 1024, 'KB')
         else: made[n] = food(src, dst, n, view)
-    needle = dict(tips=[t['at'] for t in view['tips']], air=view['air']['at'])
+    needle = dict(tips=[t['at'] for t in view['tips']], felt=[t['at'] for t in view['felt']], air=view['air']['at'])
     with open(f'{src}/lock', 'w') as lock:   # several foods may be packed at the same time
         fcntl.flock(lock, fcntl.LOCK_EX); have = json.loads(re.search(r'FOODS = (\{.*\});', open(path).read(), re.S)[1]) if os.path.exists(path) else {}
         have |= made; text = '// Written by render/pack.py: where the pictures are in the files, and the colours of each food.\nexport const NEEDLE = ' + json.dumps(needle) + f', EXPOSURE = {EXPOSURE}, DRIFT = {DRIFT};' + '\nexport const FOODS = {\n' + ',\n'.join(f'"{k}": ' + json.dumps(v) for k, v in sorted(have.items())) + '\n};\n'

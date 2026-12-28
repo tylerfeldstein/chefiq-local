@@ -6,12 +6,12 @@ OUTLINE = [(-7.9, -.35), (-7.6, .75), (-6.7, 1.55), (-5.0, 2.05), (-2.8, 2.22), 
 MUSCLES = [(-.6, -1.2, 4, 1.9, 1.), (-3.6, 1.7, -17, 1.15, 1.), (2.6, .8, -9, .2, 1.)]; SEAMS = {(0, 1): .24, (1, 2): .10, (0, 2): .16}
 AVERAGE = {'raw': (.28, .024, .030), 'cooked': (.30, .12, .085), 'done': (.20, .115, .075)}
 LEAN = [[35, '#6d1f25'], [90, '#7f282f'], [115, '#93373a'], [128, '#a0524b'], [140, '#9c6a5c'], [150, '#8f6f5e'], [165, '#7f6555'], [180, '#7a6150'], [205, '#735a49']]; FAT = [[35, '#cfb6ac'], [110, '#ccb2a2'], [140, '#c0a88f'], [170, '#b49676'], [205, '#a58460']]
-EXTRA = [[35, '#6d1f25'], [90, '#7f282f'], [118, '#8f393b'], [138, '#8a4a44'], [165, '#844d44'], [205, '#7a473c']]   # the smoke ring: raw it is as the lean, and then it stays red
+EXTRA = [[35, '#6d1f25'], [90, '#7f282f'], [118, '#8f393b'], [138, '#8f5a50'], [165, '#865a4e'], [205, '#7a5042']]   # the smoke ring: raw it is as the lean, and then it stays pink
 TURNS = [142, 200]; SHINE = 4.; STILL = 192; LINE = 160; QUALITY = 84; JUICE = (.075, .029, .008)
 
 
 def cut(s):
-    m = loosened(s, MUSCLES, SEAMS, SEED, lambda x, z: .34 * smooth(.35, 1.2, z - .10 * x) * smooth(4., 2.2, x) * smooth(-7.4, -6.2, x)); fat, _, edge = m['mask']; m['mask'] = (fat, ringed(s, SEED, .50, .16) * (1 - smooth(.3, .8, fat)), edge); return m
+    m = loosened(s, MUSCLES, SEAMS, SEED, lambda x, z: .34 * smooth(.35, 1.2, z - .10 * x) * smooth(4., 2.2, x) * smooth(-7.4, -6.2, x)); fat, _, edge = m['mask']; m['mask'] = (fat, ringed(s, SEED, .40, .16) * (1 - smooth(.3, .8, fat)), edge); return m
 
 
 crust = lambda x, y, z: rough(x, y, z, SEED, .15, .11, .085, .05)

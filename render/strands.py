@@ -34,7 +34,7 @@ def loosened(s, parts, seams, seed, cap, width=.19, long=4.6, marble=.7, crust=.
 
 def ringed(s, seed, wide=.42, start=.10):
     """The smoke ring: how much of the red just below the bark is at a place."""
-    n = fbm([s.X * .9, s.Z * .9], 3, seed + 90); f = fbm([s.X * 5, s.Z * 5], 3, seed + 91); w = np.clip(wide * (1 + .8 * n), .12, 1.) + .05 * f; return smooth(w + .26, w - .16, s.out) * smooth(start - .05, start + .03, s.out) * np.clip(.86 + .5 * n + .25 * f, .4, 1)
+    n = fbm([s.X * .9, s.Z * .9], 3, seed + 90); f = fbm([s.X * 5, s.Z * 5], 3, seed + 91); w = np.clip(wide * (1 + .3 * n), .12, 1.) + .03 * f; low = s.Z[s.out > 0].min(); return smooth(w + .30, w - .16, s.out) * smooth(start - .05, start + .03, s.out) * np.clip(.9 + .25 * n + .1 * f, .6, 1) * (.3 + .7 * smooth(low + .15, low + 1.1, s.Z))   # even, and little of it where it lay on the grate
 
 
 BARK = [(.36, (.0030, .0019, .0015)), (.48, (.0075, .0040, .0026)), (.58, (.020, .0092, .0050)), (.72, (.062, .0260, .0120))]
