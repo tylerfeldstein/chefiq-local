@@ -109,14 +109,14 @@ thermometers, **Cook** has none yet and begins with four steps. **Not now** clos
 
    <img src="images/start/station.webp" width="320" alt="Step 3 of 4, Do you have a base station? iQ Sense 100 is nearby and has a button Pair.">
 
-4. **Who shall be told?** Switch on the phones that may ring. If yours isn't listed, install the Home Assistant app on it first.
+4. **Which phones should ring?** Switch on the phones that may ring. If yours isn't listed, install the Home Assistant app on it first.
    [Phones and alarms](phones.md) has the details.
 
-   <img src="images/start/phones.webp" width="320" alt="Step 4 of 4, Who shall be told? No phone was found. Install the Home Assistant app on a phone, sign in with it and allow notifications. Buttons Look again, Back and Go on without a phone.">
+   <img src="images/start/phones.webp" width="320" alt="Step 4 of 4, Which phones should ring? No phone was found. Install the Home Assistant app on a phone, sign in with it and allow notifications. Buttons Look again, Back and Go on without a phone.">
 
 Then the page says that you can put the thermometer in the food, and [Cooking](cooking.md) goes on from there:
 
-<img src="images/start/done.webp" width="320" alt="The first run is done. The page shows a photo of two probes, Probe 1 with 91 percent battery, and a button Start cooking.">
+<img src="images/start/done.webp" width="320" alt="The first run is done. The page shows a photo of two probes, Probe 1 on the counter with the button New cook, and a button Done.">
 
 ## Update it
 

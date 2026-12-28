@@ -119,16 +119,23 @@ The names on each scale are in [Cooking](cooking.md#the-temperatures-it-suggests
 | What | When |
 |---|---|
 | A reading is kept | Every 15 seconds |
+| A cook starts | The air was above 120 °F for 90 seconds and is 25 °F hotter than the food. Or a sensor rose by at least 12 °F to 100 °F or more within at least 150 seconds, by 1.5 °F a minute or faster |
+| **Off the heat** and **Back in the heat** are noted | The air was much cooler for more than 5 minutes and is hot again |
+| The cook goes on after it came out | The air was cool and is above 170 °F for 90 seconds, or 200 °F if somebody said that it's out. Or it's in a pan again |
+| It rests, without a target | The food is at 110 °F or more, and the air was much cooler for 9 minutes and is below 120 °F. Not for brisket and pork shoulder |
 | A thermometer counts as silent | After 3 minutes |
-| Phones are told that it's silent | After 10 minutes |
+| Phones are told that it's silent | After 10 minutes, and with the alarm after 30 minutes for brisket and pork shoulder with a target |
 | **Soon** | 10 minutes before the likely time if the food is within 25 °F of its target, or 4 °F before the target |
 | **Take it out** | Two readings in a row at or above the target |
 | The alarm rings again | 2, 5 and 10 minutes later, if nobody did anything and the air is still hot |
 | The food is marked as out | The air has been much cooler for 3 minutes and the middle is at most 8 °F below its target, or the probe was pulled out |
 | **Losing heat** | The air was more than 35 °F below its usual height for 10 minutes, and it goes on falling or is no longer 10 °F hotter than the food and its target |
-| "The heat is going" on the phones | The same for 15 minutes, with air below 200 °F, for brisket and pork shoulder |
+| "Losing heat" as an alert | The same for 15 minutes, with air below 200 °F, for brisket and pork shoulder. It rings again after 2, 5 and 10 minutes, until the air rises by 15 °F or somebody does something |
+| "Getting too hot" | For brisket and pork shoulder: for 10 minutes the air has been 60 °F above its usual height |
+| "Not hot enough" as an alert | For brisket and pork shoulder: for 30 minutes the air has been no warmer than the target |
+| **Wrapped**, or back in the heat after the target | For brisket and pork shoulder the target goes on to 203 °F, or to the next mark |
 | "The heat is gone" | The air was much cooler for 9 minutes and is below 120 °F |
-| The temperature to take it out at stops moving, if the target is meant after resting | 10 minutes before the likely time |
+| The temperature to take it out at no longer goes up, if the target is meant after resting | 10 minutes before the likely time. It can still go down |
 | "It has stopped rising" | The middle is 1 °F below its highest for about a minute |
 | The probe counts as pulled out | The middle falls by 8 °F or more within 3 minutes |
 | A cook ends | 1 hour after the probe was pulled out, 12 hours after the food came out, or 8 hours without a word |

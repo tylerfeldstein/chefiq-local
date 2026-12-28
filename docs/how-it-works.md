@@ -63,46 +63,73 @@ Nine numbers in this are unknown, because nobody knows your roast:
 | The air | By how much the air at the food is hotter than at the sensor |
 
 They are found by trying. The equation is run with the air that was measured, its result is compared with all four sensors, and
-the numbers are changed until both agree (Levenberg-Marquardt, from eight different beginnings). Early in a cook the readings
-can't tell everything apart, so there it leans on what's usual, learned from 214 simulated cooks.
+the numbers are changed until both agree (Levenberg-Marquardt, from eight different beginnings). If all sensors said the same when
+the food went in, the equation starts there, because that's the one moment when the heat at every depth is known.
 
-Many sets of numbers fit about equally well. 48 of them are run into the future, with the air as it was during the last 15
-minutes. The middle one of their answers is the time you see. How far they are apart tells how sure it is, and that's the range:
-it's made so that the food is ready within it eight times out of ten.
+Early in a cook the readings can't tell everything apart. There the numbers lean on physics that others have measured: meat
+carries heat about equally well whatever it is (1.32 · 10⁻⁷ m²/s, 0.48 W/m·K), and an oven hands its heat over within narrow limits
+(around 20 W/m²·K). So $\tau$, $B$ and the distance between the sensors all follow from the thickness, and the thickness begins with
+what's common for the food you chose, or with what you said. The readings then correct all of it.
+
+Many sets of numbers fit about equally well. 48 of them are run into the future, with the air as it was lately. The middle one of
+their answers is the time you see. How far they are apart tells how sure it is, and that's the range.
 
 Towards the end this is mixed with the rate at which the middle is rising now, because then the present says more than any
-theory. All of it runs on your own computer, again and again while you cook. A slow computer is asked less often.
+theory. In brisket and pork shoulder the present counts for more throughout, only the last hours are compared, and the range is
+wider, because nobody can say when a stall ends. All of it runs on your own computer, again and again while you cook. A slow
+computer is asked less often.
+
+### In a pan
+
+The air says nothing about a pan. So the page also tries another explanation, in which the food is heated by something as hot as
+a pan, and how hot is one more thing to find. Whichever of the two explains the readings clearly better is taken. In the rest only
+one side was on the pan last, and that counts too.
 
 ### How far off it is
 
-I compared it with two simpler ways on seven simulated cooks: roasts, a turkey, chicken and pork loin, one of them with an oven
-that was opened twice. The simulation is a different and finer one than the forecast uses, with an oven that swings, a probe
-that sits off center, and readings that get lost. This is how many minutes the time was off, as the median of the seven and in
-the worst case:
+Nobody can promise a time for a piece of meat. Two studies that roasted the same cut in the same way measured a rise that
+differs by 8 °F (Boyle 1968 and Funk 1965, strip loin). So the honest answer is a range that gets narrower as readings come in.
 
-| Part of the cook that was over | Straight line | Newton's law of cooling | This forecast | Width of its range |
-|---|---|---|---|---|
-| 40 % | 74, worst 86 | 106, worst 118 | 7, worst 14 | 36 min |
-| 60 % | 4, worst 11 | 9, worst 11 | 2, worst 3 | 21 min |
-| 80 % | 2, worst 5 | 1, worst 2 | under 1, worst 1 | 11 min |
-| 95 % | 1, worst 1 | 1, worst 1 | under 1, worst 1 | 6 min |
+I check it with a simulated kitchen: 90 cooks from thin steaks to a smoked shoulder, with ovens that swing, wet surfaces, probes that
+miss the middle, and readings that get lost. It's another and finer model than the forecast uses. The kitchen itself is
+checked against published measurements, with a likely size where the source names none. For example:
 
-The cooks took from 51 minutes to almost three hours, and all 28 ranges had the true time in them.
+| Roast, and when it came out | Rise that was measured | Rise in the simulated kitchen |
+|---|---|---|
+| Strip loin, 300 °F oven, at 129 °F | 11 °F, top after 22 min (Boyle) | 10 to 12.5 °F, 20 to 23 min |
+| Strip loin | 18 °F (Funk) | 12 to 15 °F |
+| Rib roast at 124 °F | 18 °F, 40 to 45 min | 17 to 20 °F, 46 to 51 min |
+| Turkey breast at 165 °F | 11 °F | 10 to 11 °F |
+| Pork loin, 425 °F oven | 15.5 °F | 16.6 to 19 °F |
 
-What it can't know is that you'll turn the oven up in half an hour, or open the door. It then corrects itself within some
-minutes.
+This is what the forecast gets wrong there, as the median, in parts of the whole time or in degrees:
+
+| What | How far off |
+|---|---|
+| The time, when half of the cook is over | 4 % of the cook: 3 min of 75 |
+| The time, when 70 % is over | 2 % |
+| The time, when 90 % is over | 1 % |
+| The rise in the rest, said before it comes out | 1.5 °F |
+| The same, 5, 10 and 20 minutes into the rest | 1.0, 0.6 and 0.2 °F |
+
+The true time was in the range 97 times out of 100 at half of the cook, and the true rise 96 times out of 100. In a pan
+the time is off by 4 % at half, for those cooks where it can be said that early, and by 2 % later. There the rise is
+in the range about 7 times out of 10 once it rests.
+
+Real cooks are harder. Recordings that other people have published, mostly of long smokes with a single sensor, show errors of
+about 10 % of the time at half and at 70 % of the cook, and more before that, and in one of six moments no time could be named. Smokers go up and down, lids are opened and meat is wrapped,
+and nothing measured before can foresee that. It corrects itself within some minutes.
 
 ## The rest
 
 When the food comes out, the outside is much hotter than the middle, and that heat still moves inwards. So the middle goes on
-rising on the board, and more so after a hot oven. The same equation says how far, now with the air of a room at 72 °F. Still
-air takes heat away more slowly than an oven brings it, between a twentieth and two fifths as fast, and nobody knows where in
-between your kitchen is. That's why the range is wide.
+rising on the board, and more so after a hot oven and in a big piece. The same equation says how far, now with the air of a room at
+72 °F. How fast food loses heat there depends on foil, board and draft, between 3.5 and 13 W/m²·K, so all of that is tried.
 
 The page uses this three times. If you choose a target for after the rest, it takes the expected rise away from it and rings that
 much earlier, at most 30 °F. Before there is a forecast it takes what the same food did the last time, or what is usual: 10 °F for a
-roast, 5 for a steak. While the food cooks, it says where it will probably end up. After it came out, the range is worked out
-once more from the real moment.
+roast, 5 for a steak. While the food cooks, it says where it will probably end up. And after it came out, every new reading shows how
+this piece really cools, so the range is worked out again and again until it has stopped rising.
 
 The rest has done its work when the middle is 1 °F below its highest for about a minute. From then on the food only cools.
 
@@ -110,12 +137,17 @@ The rest has done its work when the middle is 1 °F below its highest for about 
 
 The page is made for people with greasy hands, so it notices what it can:
 
+- A cook starts when the air around the probe is above 120 °F for a minute and a half and the food stays cooler, or when the
+  sensors rise fast and steadily as they do in a pan. A probe without food in it warms far too fast, and hot water at once, so
+  neither counts.
 - **Soon** and **Take it out** come from the forecast and from the temperature. Two readings in a row have to be at the target,
   so that one wrong one doesn't ring.
 - If nobody pressed **It is out**, the page looks at the air. When it has been much cooler than before for three minutes, which
   is longer than a look into the oven, and the middle was close to its target, the moment is marked with a sentence that says
   so. You can take it back.
 - A probe that was pulled out shows in the middle, which then falls by 8 °F within three minutes. Food can't cool that fast.
+- Without a target, food that was cooked and has been in cool air for nine minutes is resting since it left the heat. If it gets
+  hot around it again, the cook goes on.
 - An hour after the probe was pulled out, the cook is stored.
 
 All limits are in the [reference](reference.md#when-something-happens-by-itself).

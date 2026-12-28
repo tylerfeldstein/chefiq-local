@@ -29,7 +29,7 @@ At once, and again whenever something was set, come `menu`, `past`, one `trail` 
 
 | Event | What is in it |
 |---|---|
-| `menu` | `foods: [{id, name, short, look, marks: [[name, °F]], span: [low, high], slow?}]`, `phones: [{key, name}]` (the chosen ones), `mine` (the chosen phone of this user), `units: "F"` or `"C"`, `manage` (may use the commands for administrators), `version`, `page` (its address without a slash), `title`, `sidebar` |
+| `menu` | `foods: [{id, name, short, look, marks: [[name, °F]], span: [low, high], slow?}]`, `phones: [{key, name}]` (the chosen ones), `mine` (the chosen phone of this user), `units: "F"` or `"C"`, `manage` (may use the commands for administrators), `version`, `page` (its address without a slash), `title`, `sidebar`, `auto` (whether cooks start by themselves) |
 | `past` | `past: [...]`, the newest first, see below |
 | `trail` | `probe`, `rows: [[moment, air, tip 1, tip 2, tip 3, tip 4]]`: those of its cook, or of the last four hours. At most about 1200. |
 | `reading` | `probe`, `row`: one new row, every 15 seconds |
@@ -55,6 +55,8 @@ A cook in `now.cooks`:
 | `stage` | `cooking`, `soon`, `reached` or `out` |
 | `alert`, `phones` | The temperature at which it rings, and the phones that ring |
 | `plate`, `rise` | The temperature wanted after resting, or `null` if `alert` was chosen itself. `rise` is how far the food is expected to go on rising once it is out. While it cooks, `alert` follows from the two. |
+| `thick` | How thick it is in cm, if somebody said so, otherwise `null` |
+| `auto`, `waits` | Whether it started by itself and nobody has said what it is, and whether it was named before it went into the heat |
 | `out`, `pulled`, `peak`, `bare`, `by_itself` | When it came out, at what temperature, the highest since, since when the probe is out of the food, and whether nobody pressed it |
 | `forecast` | `null`, or `{at, early, likely, late, rough, curve: [[moment, middle, low, high]], rest: {low, likely, high, after}}` |
 | `rest` | The rise once it's out: `null`, `{}` if it couldn't be worked out, or `{low, likely, high, after}` |
@@ -84,8 +86,8 @@ For everybody. The answer is `{press: number}`, which `undo` takes for 60 second
 
 | Command | Fields | Refusals |
 |---|---|---|
-| `start` | `probe`, `food`, `alert` or `plate`, `phones` | `no_probe`, `busy`, `no_food` |
-| `change` | `probe`, and what changes of `food`, `alert` or `plate`, `phones` | `over`, `no_food` |
+| `start` | `probe`, `food`, `alert` or `plate`, `phones`, `thick` (cm, or `null`). A cook that started by itself gets the food. | `no_probe`, `busy`, `no_food` |
+| `change` | `probe`, and what changes of `food`, `alert` or `plate`, `phones`, `thick` | `over`, `no_food` |
 | `out`, `back`, `end` | `probe` | `over` |
 | `undo` | `probe`, `press` | `changed`, `too_late` |
 | `mark` | `probe`, `kind`, `text` | `over` |
@@ -106,7 +108,7 @@ For administrators:
 | `phones` | None. The answer is `phones: [{key, name, user, platform, chosen, gone}]`. | |
 | `phones/choose` | `keys`: all that are chosen from now on | `no_phone` |
 | `phones/test` | `key`, `kind` (`alarm` or `card`) | `not_sent` |
-| `settings` | `title`, `sidebar` | |
+| `settings` | `title`, `sidebar`, `auto` | |
 
 `not_loaded` can come from all of them, and `invalid_format` and `unauthorized` from Home Assistant itself.
 

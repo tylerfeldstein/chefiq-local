@@ -16,7 +16,7 @@ Cook by itself. Away from home, notifications arrive as well, because they take 
 1. On the page **Cook**, open **Phones** at the very bottom. An administrator has to do this.
 2. Switch on every phone that may be told:
 
-   <img src="images/phones/choose.webp" width="320" alt="Phones. Alex's iPhone and a Pixel are switched on, each with the buttons Test the alarm and Test the live display.">
+   <img src="images/phones/choose.webp" width="320" alt="Phones. Alex's iPhone and a Pixel are switched on, each with the buttons Test the alarm and Test the lock screen.">
 
 For each cook you can then still say which of them ring, in the sheet with the [target](cooking.md#follow-a-roast). The phone of
 whoever sets the target is marked already.
@@ -45,17 +45,17 @@ Home Assistant only learns that the message went out, and not whether anybody he
 
 The alarm uses the volume of the alarm clock and not the one for ringing, so turn that one up.
 
-## Test the live display on the lock screen
+## Test the lock screen on the lock screen
 
 While food cooks, each chosen phone shows a card with the food, its temperature, the time that's left and the air around it. If the
 fire dies or a brisket stands still, it says so instead of the time, and later it says how long the food has rested. It looks
 about like this:
 
-<img src="images/lock-screen.svg" width="420" alt="A drawing of the card on a lock screen. The number 1 is the icon, the title is Beef roast, below it stands 25 min left and Air 208 degrees, and 105 degrees is large in the corner. Below that is the same card in red at 126 degrees, where it says Ready.">
+<img src="images/lock-screen.svg" width="420" alt="A drawing of the card on a lock screen. The number 1 is the icon, the title is Beef roast, below it stands 25 min left and Air 208 degrees, and 105 degrees is large in the corner. Below that is the same card in red at 126 degrees, where it says Take it out.">
 
 This is a drawing. Your phone decides about the exact look.
 
-1. Select **Test the live display** and look at the lock screen. The test says **Nothing is cooking** and goes away by itself after two
+1. Select **Test the lock screen** and look at the lock screen. The test says **Nothing is cooking** and goes away by itself after two
    minutes.
 2. The first time, an iPhone asks whether the app may show it. Allow it.
 3. Answer the question on the page. After a **No** it lists what to check.
@@ -71,15 +71,22 @@ newest. When the target is reached the card turns red, and when the cook ends it
 | When | How |
 |---|---|
 | About ten minutes before the end, or 4 °F before it | An ordinary notification |
-| The target is reached | The alarm. It rings through silence on an iPhone, and at alarm volume on Android. Its button **It is out** tells the page, so you don't have to open it. If nobody does anything, it rings again after two, five and ten minutes. |
-| The fire dies under a brisket or a pork shoulder: the air fell far below what it was, for fifteen minutes | The alarm if you set a target, because this happens at night too. Without a target a notification that an iPhone marks as time-sensitive. |
+| The target is reached | The alarm. It rings through silence on an iPhone, and at alarm volume on Android. Its button **It is out** tells the page, so you don't have to open it. At the temperature to wrap a brisket or a pork shoulder it says **Time to wrap**, and the button is **Wrapped**. If nobody does anything, it rings again after two, five and ten minutes. |
+| The fire dies under a brisket or a pork shoulder: the air fell far below what it was, for fifteen minutes | The alarm if you set a target, because this happens at night too. It rings again like the one for the target, until the air rises, you write a note, or you select **I am on it**. If the fire comes back and dies again, so does the alarm. Without a target a notification that an iPhone marks as time-sensitive. |
+| The fire runs away under a brisket or a pork shoulder: for ten minutes the air is 60 °F above what it was | A notification that an iPhone marks as time-sensitive |
+| For half an hour the air was no warmer than the target of a brisket or a pork shoulder | The same |
+| The food is back in the heat, and its target lies behind it | An ordinary notification that says at what temperature it rings now, or that nothing rings any more |
 | The food has stopped rising while it rests | An ordinary notification |
+| A brisket or a pork shoulder that rests has fallen to 145 °F | An ordinary notification: slice it soon, or keep it above 140 °F |
 | The thermometer wasn't heard for ten minutes while food cooks | A notification that an iPhone marks as time-sensitive |
+| It wasn't heard for half an hour, and a brisket or a pork shoulder with a target is on it | The alarm |
 | The oven has gone cold, below 120 °F for nine minutes, and the food isn't near its target | The same, and for a brisket or a pork shoulder with a target the alarm |
 | The thermometer wasn't heard for ten minutes while food rests | An ordinary notification, because the rest is no longer recorded |
 
 The alarm rings up to four times, because a message can get lost on its way and Home Assistant doesn't learn of it. **It is
 out**, another target, or an air that cools down around the food ends that.
+
+The messages on the phones are in English, also when the page is in another language.
 
 The target has to be reached by two readings in a row, so a single wrong one doesn't ring. If you want something else to happen,
 such as a lamp that turns red, an [automation](automations.md) can do that.

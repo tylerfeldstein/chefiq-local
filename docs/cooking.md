@@ -7,8 +7,8 @@ pictures show a phone. On a tablet the food stands beside the numbers and the cu
 
 ## Follow a roast
 
-1. **Put the probe in the food.** The tip belongs in the middle of the thickest part. Push the needle in up to where it widens,
-   so that all four sensors are in the food, and leave the end outside. Then open **Cook**. Before, it looks like
+1. **Put the probe in the food.** The tip belongs in the middle of the thickest part. Push the needle in at least
+   to its black band, so that all four sensors are in the food, and leave the end outside. Then open **Cook**. Before, it looks like
    this, and as soon as the probe gets warm the food shows up by itself:
 
    <img src="images/cook/idle.webp" width="320" alt="The page with nothing in use. Put a probe in the food, and how deep it goes. Below are Probe 1 and Probe 2, and the cooks from before: beef roast, salmon and chicken.">
@@ -17,12 +17,13 @@ pictures show a phone. On a tablet the food stands beside the numbers and the cu
 
    <img src="images/cook/what.webp" width="320" alt="Probe 1 is at 48 degrees after 39 minutes. Below stands What are you cooking, with the button Quick cook and pictures of 13 foods from beef roast to bread.">
 
-   There's no hurry with this. What was measured before is kept, so the curve begins where the food went in, even if you only
+   There's no hurry with this. The cook has started already: when a probe goes into the heat, the page notes the moment by
+   itself. What was measured before is kept, so the curve begins where the food went in, even if you only
    choose an hour later. If you don't want to choose at all, take [**Quick cook**](#cook-without-choosing-a-food).
 3. **Set the target.** Select **Set target**, and choose how hot the middle should be **after resting**, when you eat it. The
    page suggests a temperature. Drag the scale, use plus and minus, or tap one of the names. The photo shows how it will look:
 
-   <img src="images/cook/target.webp" width="320" alt="The target for a beef roast is 134 degrees after resting, and it rings at about 128. A scale goes from red to brown, and below are Rare 125, Medium rare 132, Medium 140, Medium well 150 and Well done 160. The iPhone of Alex will ring.">
+   <img src="images/cook/target.webp" width="320" alt="The target for a beef roast is 134 degrees after resting, and it rings some degrees earlier. It says what the last one was like. A scale goes from red to brown, and below are Rare 125, Medium rare 132, Medium 140, Medium well 150 and Well done 160. The iPhone of Alex will ring.">
 
    Meat gets hotter while it rests, so it has to come out earlier. The page works out when, and says it below the scale:
    **Rings at about 128°**. That number can move a little while the food cooks, because by then the page knows more. If you'd
@@ -44,13 +45,33 @@ pictures show a phone. On a tablet the food stands beside the numbers and the cu
 7. **Let it rest with the probe in it.** The middle goes on rising, because the outside is hotter and the heat still moves
    inwards. The page shows how much it has gained, where it will stop and when:
 
-   <img src="images/cook/resting.webp" width="320" alt="The roast came out 30 minutes ago. It is at 143 degrees, 18 more than when it came out at 125, still rising, and expected to reach 143 to 149 degrees. A dotted line in the photo shows how far the pink went when it came out.">
+   <img src="images/cook/resting.webp" width="320" alt="The roast came out 30 minutes ago. It is at 143 degrees, 18 more than when it came out at 125, still rising, and expected to reach 144 to 147 degrees. A dotted line in the photo shows how far the pink went when it came out.">
 
-   Phones are told when it has stopped rising. If it needs more heat after all, **Back in the oven** goes on with the same cook.
+   Phones are told when it has stopped rising. If it needs more heat after all, **Back in** goes on with the same cook.
 8. **Select Finish** when you carve it. The page asks how it was, and there's no hurry: the question stays until you've eaten.
    The next time you set a target for the same food, it begins with what was right:
 
-   <img src="images/cook/finished.webp" width="320" alt="The page after the roast is finished. Beef roast, how was it? Below are the buttons Under, Right and Over, and then the cooks from before, with the roast on top: out at 125, highest 145 degrees.">
+   <img src="images/cook/finished.webp" width="320" alt="The page after the roast is finished. Beef roast, how was it? Below are the buttons Underdone, Just right and Overdone, and then the cooks from before, with the roast on top: out at 125, highest 145 degrees.">
+
+## What it notices by itself
+
+You don't have to press anything for a cook to begin. While the probe is in the food and the food still rests on the counter,
+nothing starts. Once it's in the oven, on the grill or in the smoker for a minute and a half, the page writes down when that
+was. Phones that rang the last time get a short message that leads you to **What are you cooking?**, or all chosen phones if
+none was picked yet.
+
+<img src="images/cook/auto.webp" width="320" alt="Probe 1 at 40 degrees, with the sentence since when it has been in the heat, noted by itself, and the question What are you cooking.">
+
+- **In a pan** the air at the end of the probe stays cool, so there the page goes by how fast the meat gets warm. That takes some
+  minutes, up to ten in a thick steak. The beginning is then set back to when the pan got hot.
+- **A look, a turn or a basting** changes nothing. If the food is away from the heat for more than five minutes and comes back,
+  the page writes **Off the heat** and **Back in the heat** on the curve.
+- **Chosen too early?** If you choose the food while it's still on the counter, the time begins when the heat does.
+- **The last rest** begins by itself too: near the target after three minutes in cool air, without a target after nine. If the
+  food goes back in after that, the same cook goes on.
+
+Was it no cook at all? Select **It is out** and **Finish**. If nothing got warm, nothing is kept. In **Settings** on the page, **Start a cook by itself**
+switches all of this off.
 
 ## Cook without choosing a food
 
@@ -66,6 +87,16 @@ the name at the top gives the cook a food after all. The curve and the notes sta
 If something was wrong, **Undo** is there for ten seconds after you changed something.
 
 <img src="images/cook/undo.webp" width="320" alt="The roast came out at 126 degrees. A white bar says when it came out and has the button Undo.">
+
+## How thick a steak is
+
+For steak, salmon and other fish you can say how thick the piece is. You don't have to. The needle has a notch every half inch,
+so hold it beside the meat and tap what you see, below the names on the target:
+
+<img src="images/cook/thick.webp" width="320" alt="The target for a steak, and below the names How thick is it, with the needle, its notches, and 1 inch chosen of half an inch to 2 inches.">
+
+It helps in the first half of a cook, when the readings can't show yet how thick the piece is. Later they show it by themselves.
+A roast or a bird isn't asked about: the notches can't measure it, and there's more than enough time to find out.
 
 ## The temperatures it suggests
 
@@ -85,7 +116,15 @@ target from 60 to 212 °F (16 to 100 °C).
 | Ham | Hot 140, fresh ham 150 | When it comes out |
 | Bread | Soft loaf 190, crusty loaf 205 | When it comes out |
 
-Poultry and ground meat have to be that hot before they leave the heat, so the page doesn't count on what they still rise.
+Poultry and ground meat have to be that hot before they leave the heat, so the page doesn't count on what they still rise. If they
+came out too early, it says while they rest that they stay below what the USDA names.
+
+**Wrap** isn't the end of a brisket. At 165 °F the page and the phones say **Time to wrap**, and the button is called **Wrapped**. After
+that it rings again when the food is done, at 203 °F. You don't have to press it: when the food comes back into the heat, the target
+goes on by itself, and the phones are told which one it is now.
+
+If the heat is so strong that the food will rise past what you want, however early it comes out, the page says how warm it will get, and that
+less heat helps.
 
 > [!IMPORTANT]
 > Rare is a matter of taste for a whole piece of beef, and not for poultry or ground meat. The
@@ -101,15 +140,15 @@ and the page says so.
 You always see two things: the most likely time, and from when to when it can be. At the beginning the range is wide, because
 nothing has reached the middle yet, and it gets narrower on its own. If it's too wide to be of use, the page only shows the
 range and no single time, and many hours ahead only the earliest moment: **Not before 6:00 PM**. It needs about four minutes
-before it says anything.
+before it says anything, and in thin food a minute and a half.
 
 - **Soon** comes ten minutes before the end, or a few degrees before the target if there is no time yet. Phones get an ordinary
   notification then.
 - **Standing still**: brisket and pork shoulder stop rising somewhere between 140 and 180 °F, because the surface dries and
   cools itself as fast as the smoker heats it. That can last for hours, and the estimate takes it into account. The page says
   how long it has lasted.
-- **Losing heat**: for ten minutes the air has been well below what it was, and it goes on falling or is no longer hot enough. Look
-  at the fire, the gas or the oven. A short look under the lid doesn't cause this. If you turned the heat down on purpose, note
+- **Losing heat**: for ten minutes the air has been well below what it was, and it goes on falling or is no longer hot enough. Check
+  the fire, the gas or the oven. A short look under the lid doesn't cause this. If you turned the heat down on purpose, note
   **Heat changed**. For brisket and pork shoulder the phones are told too.
 - **Not hot enough**: with an oven at 170 °F the middle never gets to 190 °F. The page says so and names no time.
 
@@ -136,14 +175,14 @@ far you are ahead of it or behind it.
 ## Notes
 
 You never have to write one. If you like, **Note** writes down that you turned, basted or wrapped it, that it was **Off the
-heat** and **Back on the heat**, or that you changed the heat. Anything else goes in the field below, in up to 60 characters. Each
+heat** and **Back in the heat**, or that you changed the heat. Anything else goes in the field below, in up to 60 characters. Each
 becomes a mark on the curve, so afterwards you can see what it did.
 
 **Off the heat** is for a break, such as opening the smoker or carrying the pan away for a moment. The cook just goes on. When it's
 done, use **It is out** instead, because then the rest begins.
 You can take a note away again with the cross next to it.
 
-<img src="images/cook/note.webp" width="320" alt="The sheet Note with the buttons Turned, Basted, Wrapped, Off the heat, Back on the heat and Heat changed, a field for something else, and two notes so far with a cross next to each.">
+<img src="images/cook/note.webp" width="320" alt="The sheet Note with the buttons Turned, Basted, Wrapped, Off the heat, Back in the heat and Heat changed, a field for something else, and two notes so far with a cross next to each.">
 
 ## Several at once
 
@@ -152,7 +191,7 @@ Each thermometer has its own food, its own target and its own phones. On a table
 <img src="images/cook/two.webp" width="820" alt="A tablet with a beef roast at 105 degrees on the left and chicken on the right, whose half is red because it has reached 179 degrees.">
 
 On a phone you see both at the top with their buttons, and below them the photo and the curves of one. Tap the other one to
-change. If both have a target, a sentence says which one comes out first and how much later the other one does:
+change. If both have a target, a sentence says which one has to come out now, and about when the next one follows:
 
 <img src="images/cook/two-phone.webp" width="320" alt="A phone with the roast at 105 degrees and the chicken on red at 179 degrees, one below the other, then the photo of the roast.">
 
@@ -168,7 +207,8 @@ shown as if it were a new one:
 
 <img src="images/cook/quiet.webp" width="320" alt="The roast and its number, 99 degrees, are gray. It says 6 min ago in amber, when it was last heard, and when it was expected to be ready at that moment.">
 
-After ten minutes your phones are told too, once. The cook goes on, and as soon as the thermometer is back, so is the curve.
+After ten minutes your phones are told too, once. For a brisket or a pork shoulder with a target they ring after half an hour, because
+nobody watches the page at night. The cook goes on, and as soon as the thermometer is back, so is the curve.
 [Reach](reach.md) helps if this happens often.
 
 ## What you cooked before

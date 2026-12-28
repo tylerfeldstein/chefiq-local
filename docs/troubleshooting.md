@@ -110,7 +110,7 @@ If the test rings and the roast didn't:
 ## There's no card on the lock screen
 
 An iPhone needs iOS 17.2 and **Live Activities** for Home Assistant, and it asks once whether you want them. Android needs
-version 16. Select **Test the live display** and answer **No** to see the list for your phone.
+version 16. Select **Test the lock screen** and answer **No** to see the list for your phone.
 
 On an iPhone a card is taken away by the system after several hours. The alarm comes anyway.
 

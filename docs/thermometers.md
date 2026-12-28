@@ -6,7 +6,7 @@ can say what it is, but the list stays as it is.
 
 You find the list on the page **Cook**, in **Thermometers** at the very bottom:
 
-<img src="images/thermometers/list.webp" width="320" alt="Thermometers. Probe 1 was last heard on Thursday and has 64 percent battery, Probe 2 was not heard yet. Below are the buttons Add a thermometer and Pair a base station.">
+<img src="images/thermometers/list.webp" width="320" alt="Thermometers. Probe 1 was last heard some days ago and has 64 percent battery, Probe 2 was not heard yet. Below are the buttons Add a thermometer and Pair a base station.">
 
 ## Why there is no pairing
 
@@ -35,7 +35,7 @@ which of your receivers are listening:
 With several on the table, hold the tip of one between your fingers. Its line rises on the page, and as soon as it is about 3 °F
 warmer than before, it's framed:
 
-<img src="images/thermometers/add.webp" width="320" alt="Three thermometers are heard. Probe 2 is framed, its line rises, and it says 13.3 degrees warmer.">
+<img src="images/thermometers/add.webp" width="320" alt="Three thermometers are heard. Probe 2 is framed, its line rises, and it says that it is some degrees warmer.">
 
 This works without looking at the numbers, which is handy when the print has worn off.
 

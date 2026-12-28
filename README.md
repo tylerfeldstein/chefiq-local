@@ -26,10 +26,11 @@ the tip. Below it stand the time that is left, the temperature you want, and a c
 sits. The picture takes its color from the temperatures, so you see how far the pink has gone. **Large numbers** fills the whole
 screen for a tablet on the wall. [Cooking](docs/cooking.md) goes through a whole roast.
 
-If you only want the data, **Quick cook** starts with one tap and asks for no food, no target and no notes.
+You don't have to start anything. When a probe goes into the heat, the page notes the moment and records the cook, and you say
+what it is whenever you like. If you only want the data, **Quick cook** takes one tap and asks for no food, no target and no notes.
 
 <p align="center">
-  <img src="docs/images/cook/heating.webp" width="260" alt="The page on a phone. The roast is at 105 degrees, 25 minutes before its target of 125. Below that stands when to take it out, when it is ready to eat, and that it is expected to rise to between 139 and 152 degrees after resting.">
+  <img src="docs/images/cook/heating.webp" width="260" alt="The page on a phone. The roast is at 105 degrees, 25 minutes before its target of 125. Below that stands when to take it out, when it is ready to eat, and that it is expected to rise to between 141 and 151 degrees after resting.">
   <img src="docs/images/cook/reached.webp" width="260" alt="The same roast at 126 degrees. The top of the page is red and says Take it out, with a large white button, It is out.">
   <img src="docs/images/cook/resting.webp" width="260" alt="The roast after 30 minutes of rest. It is at 143 degrees, 18 more than when it came out, and still rising.">
 </p>
