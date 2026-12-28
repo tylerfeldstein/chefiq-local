@@ -45,9 +45,9 @@ test("both phones are chosen, and one is tried", async () => {
 
 test("a quick cook starts with one tap, without a food, and takes notes", async () => {
   await simulate("set", { name: "Probe 1", radius: 2, oven: 400 });
-  await simulate("pass", { seconds: 240 });
   await phone.press("Quick cook", { nth: 0 });   // two thermometers share the screen, the upper one is the first
   await until(() => told.cook(KEY1)?.food === "other", 5, "the quick cook");
+  await simulate("pass", { seconds: 240 });
   await wait(1);
   assert.ok(!(await phone.find(key("close"))), "it asks nothing");
   await phone.press(key("note")); await phone.press("Off the heat");
@@ -85,7 +85,7 @@ test("the target is reached, it is taken out, rests, and is finished", async () 
   await phone.press("Finish");
   await until(() => told.past?.past.length === 1, 5, "it to be kept");
   await phone.see("how was it?"); await wait(0.7);   // a new panel takes no presses at first, so that a double tap on Finish is no verdict
-  await phone.press("Right");
+  await phone.press("Just right");
   await until(() => told.past.past[0].verdict === "right", 5, "the verdict");
   await picture(phone, "page-finished");
 });

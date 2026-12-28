@@ -33,7 +33,10 @@ const HELPERS = `(() => {
   window.find = (what) => [...all()].filter((e) => e.getClientRects().length).find((e) => (what.startsWith("css:") ? e.matches(what.slice(4)) : e.matches("button, a, label") && said(e).some((t) => t.startsWith(what))));
   window.until = async (what, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const e = typeof what === "function" ? what() : find(what); if (e) return e; } throw new Error("never saw " + what); };
   window.press = async (what) => { (await until(what)).click(); await wait(350); };
-  window.drawn = async () => { await document.fonts.ready; await until(() => find("css:.head, .look, .empty, .desk, .none")); await wait(1300); };
+  window.drawn = async () => { await document.fonts.ready; await until(() => find("css:.head, .look, .empty, .desk, .none"));
+    // The first pictures come while the computer is still busy: its own font has to be there, and nothing may be loading any more
+    if (find("css:chefiq-page")) await until(() => [...document.fonts].some((f) => /Commissioner/.test(f.family) && f.status === "loaded"));
+    for (let n = -1, now; (now = performance.getEntriesByType("resource").length) !== n; n = now) await wait(1300); };
 })()`;
 
 export async function chrome() {

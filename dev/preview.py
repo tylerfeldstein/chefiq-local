@@ -35,7 +35,7 @@ from alone import foods, forecast, kitchen, oven   # noqa: E402
 FILES = ROOT / "custom_components/chefiq_local/frontend"
 COLORS = ["#2b2b2b", "#f2c230", "#2f7fd6", "#e8632c", "#3fa66a", "#b05fc4", "#e9e4d8", "#1fb5b0", "#8a5a34"]
 OVENS = {"steak": 450, "brisket": 250, "pulled-pork": 250, "chicken": 425, "salmon": 400, "bread": 375}
-SIZES = {"beef-roast": (6, 1.4, 22, 5), "steak": (1.9, 0.3, 45, 1), "salmon": (1.6, 0.2, 28, 1), "chicken": (4.3, 1.6, 28, 2), "turkey": (7.5, 1.6, 22, 5), "bread": (4.5, 1, 26, 2),
+SIZES = {"beef-roast": (6, 1.4, 22, 5), "steak": (1.9, 0.3, 26, 1), "salmon": (1.6, 0.2, 28, 1), "chicken": (4.3, 1.6, 28, 2), "turkey": (7.5, 1.6, 22, 5), "bread": (4.5, 1, 26, 2),
          "pulled-pork": (7, 1.4, 18, 16), "brisket": (5, 0.6, 18, 14), "ground": (3.2, 1, 26, 2), "ham": (6, 1.4, 20, 4), "lamb": (5, 1.4, 22, 3), "pork-loin": (4.5, 1.1, 22, 3)}
 OTHERS = ["chicken", "salmon", "lamb", "ham", "turkey", "pork-loin", "steak", "bread"]
 PHONES = [{"key": "a", "name": "Alex's iPhone", "user": "Alex", "platform": "ios"}, {"key": "b", "name": "Pixel", "user": "Sam", "platform": "android"}, {"key": "c", "name": "Old phone", "user": None, "platform": "ios"}]
@@ -61,6 +61,7 @@ class Room:
         self.query, self.k, self.listeners, self.seekers = query, kitchen.Kitchen(), {}, {}
         now = self.opened = clock()
         self.sims, self.quiet, self.away = {}, now - float(query["quiet"]) * 60 if "quiet" in query else None, False
+        self.k.auto = query.get("auto") == "on"   # most of what is looked at here is a probe that nobody has said anything about
         self.title, self.sidebar, self.version = "Cook", True, "1.0.0"
         self.station = None if query.get("station", "none") == "none" else {"name": "Oven", "use": query["station"] != "unused", "connected": query["station"] == "on"}
         if self.station and "long" in query:
@@ -135,14 +136,14 @@ class Room:
                 probe.hear(base + t, air, ([a, b, c, d][:self.sensors] + [None] * 4)[:4], 84, -72, "Kitchen")
                 probe.facts["food"] = a
 
-    def step(self, now):
+    def step(self, now, ask=True):
         for cook in list(self.k.cooks.values()):
-            if now - cook["asked"] > 20:
+            if ask and now - cook["asked"] > 20:
                 q = self.k.question(cook)
                 last = q["rows"][-1][0] if q else now
-                self.k.answer(cook, forecast.forecast(q["rows"], q["target"]) if q else None, now, last)
-                if rows := self.k.rest_question(cook):
-                    self.k.rest_answer(cook, forecast.carryover(rows))
+                self.k.answer(cook, forecast.forecast(**q) if q else None, now, last)
+                if rest := self.k.rest_question(cook):
+                    self.k.rest_answer(cook, forecast.carryover(**rest))
         self.k.tick(now)
 
     def jump(self, seconds):
@@ -163,7 +164,7 @@ class Room:
         for at in range(int(end - seconds), int(end) + 1, 30):
             for key in self.sims:
                 self.feed(key, at)
-            self.step(at)
+            self.step(at, end - at < 61 or (end - at) % 300 < 30)   # the forecast every five minutes is enough here, and the page opens at once
 
     def on(self, seconds):
         """The clock itself goes on, for all pages, and what happens in between is played. jump() would move the curves back instead."""
@@ -190,7 +191,7 @@ class Room:
 
     def all(self, to=None):
         self.tell({"type": "menu", "foods": foods.menu(), "phones": [{"key": k, "name": n} for k, n in self.k.phones.items()], "mine": "a" if "a" in self.phones else None, "units": self.query.get("units", "F"), "manage": self.admin,
-                   "version": self.version, "page": "cook", "title": self.title, "sidebar": self.sidebar}, to)
+                   "version": self.version, "page": "cook", "title": self.title, "sidebar": self.sidebar, "auto": self.k.auto}, to)
         self.tell({"type": "past", "past": self.k.past}, to)
         for key in self.k.probes:
             self.tell({"type": "trail", "probe": key, "rows": self.k.trail(key)}, to)
@@ -273,6 +274,8 @@ class Room:
             return self.manage(what, m)
         if what in ("start", "change", "out", "back", "end"):
             number, _ = k.press(m["probe"], now, lambda: self.cook(what, m, now))
+        elif what == "mark" and k.ends(m["probe"], m["kind"]):
+            number, _ = k.press(m["probe"], now, lambda: k.mark(m["probe"], m["kind"], now))
         elif what == "forget":
             k.forget(m["cook"])
         elif what == "undo":
@@ -331,6 +334,7 @@ class Room:
                 raise kitchen.Refused("not_sent", "The message could not be sent")
         elif what == "settings":
             self.title, self.sidebar = m.get("title", self.title), m.get("sidebar", self.sidebar)
+            self.k.auto = m.get("auto", self.k.auto)
         elif what == "station/change":
             self.station.update({w: m[w] for w in ("name", "use") if w in m})
             self.station["connected"] = self.station["use"]
@@ -342,9 +346,9 @@ class Room:
     def cook(self, what, m, now):
         k, key = self.k, m["probe"]
         if what == "start":
-            k.start(key, m["food"], m.get("alert"), m.get("phones", []), "Alex", now, m.get("plate"))
+            k.start(key, m["food"], m.get("alert"), m.get("phones", []), "Alex", now, m.get("plate"), m.get("thick"))
         elif what == "change":
-            k.change(key, **{w: m[w] for w in ("food", "alert", "plate", "phones") if w in m})
+            k.change(key, **{w: m[w] for w in ("food", "alert", "plate", "phones", "thick") if w in m})
         elif what == "out":
             k.out(key, now)
             if key in self.sims:

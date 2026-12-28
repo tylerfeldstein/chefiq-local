@@ -56,11 +56,13 @@ test("a cook begins, and both see it at once", async () => {
   await simulate("set", { name: "Probe 1", radius: 2, oven: 400 });
   await simulate("pass", { seconds: 300 });
   await until(async () => Number(await value("sensor.probe_1_air")) > 150, 20, "the heat");
-  assert.deepEqual([await value("sensor.probe_1_food"), await value("sensor.probe_1_stage"), await value("number.probe_1_target")], ["nothing", "idle", "unavailable"]);
+  await seen((p) => p.cook(KEY1)?.auto, "a cook that nobody started");
+  assert.deepEqual([await value("sensor.probe_1_food"), await value("sensor.probe_1_stage"), await value("number.probe_1_target")], ["other", "cooking", "unknown"]);
   const { press } = await say("start", { probe: KEY1, food: "steak", alert: 125, phones: Object.values(here.phones) });
   assert.equal(typeof press, "number");
   await seen((p) => p.cook(KEY1)?.stage === "cooking", "the cook on both pages");
   assert.ok(mine.now.time - mine.cook(KEY1).began > 200, "it began when the food went in, not when somebody pressed");
+  assert.ok(!mine.cook(KEY1).auto, "somebody has said what it is");
   assert.equal(await guest.refusal("chefiq_local/start", { probe: KEY1, food: "ham" }), "busy");
   assert.deepEqual([await value("sensor.probe_1_food"), await value("sensor.probe_1_stage"), Number(await value("number.probe_1_target"))], ["steak", "cooking", 125]);
   await until(() => cards("iPhone").length && cards("Pixel").length > 1, 5, "a card on both phones");
@@ -90,11 +92,11 @@ test("almost ready, then the alarm on both phones, and once more after two minut
   await until(() => loud("iPhone").length === 2 && loud("Pixel").length === 1, 5, "the alarms");
   const [soon, alarm] = alerts("Pixel").slice(-2);
   assert.match(soon.message, /128°/); assert.equal(soon.data.push["interruption-level"], "active");
-  assert.deepEqual([alarm.message, alarm.data.push.sound.critical, alarm.data.channel, alarm.data.ttl, alarm.data.priority, alarm.data.actions.map((a) => a.action)], ["It reached 128°.", 1, "alarm_stream", 0, "high", [OUT]]);
+  assert.deepEqual([alarm.message, alarm.data.push.sound.critical, alarm.data.channel, alarm.data.ttl, alarm.data.priority, alarm.data.actions.map((a) => a.action)], ["Take it out. It reached 128°.", 1, "alarm_stream", 0, "high", [OUT]]);
   await simulate("pass", { seconds: 120 });
   const again = await until(() => loud("Pixel")[1], 5, "the alarm that nobody answered");
-  assert.match(again.message, /^It reached 128° [23] min ago\.$/);
-  await until(() => cards("Pixel").at(-1).message.startsWith("Ready"), 5, "the card to say it");
+  assert.match(again.message, /^Take it out\. It reached 128° [23] min ago\.$/);
+  await until(() => cards("Pixel").at(-1).message.startsWith("Take it out"), 5, "the card to say it");
   await until(() => here.house.messages("Pixel").filter((m) => m.message.startsWith("Automation")).map((m) => m.message).join() === "Automation: soon steak,Automation: reached steak", 10, "the automation");
 });
 
