@@ -12,6 +12,16 @@ const SERVER = new URL("../../custom_components/chefiq_local/", import.meta.url)
 const english = { language: "en", number_format: "language", time_format: "language", time_zone: "server" }, german = { ...english, language: "de" }, ZONE = "America/Denver";
 const T = 1.8e9, at = (h, m = 0) => Date.UTC(2026, 11, 26, h + 7, m) / 1000;   // 26 December in Denver
 
+test("What a number is worth while a thermometer is silent", async () => {
+  await n.speak(english, ZONE, "F");
+  const heard = (seconds, quiet = seconds > 180) => ({ name: "Probe 1", number: 1, heard: T - seconds, quiet, core: 83, air: 75, tips: [83, 83, 82, 80] }), cook = { spot: null, out: null, alert: 130, stage: "cooking" };
+  assert.equal(n.worth(heard(20), null, T), "now"); assert.equal(n.worth(heard(20), cook, T), "now");
+  assert.equal(n.worth(heard(240), null, T), "old"); assert.equal(n.worth(heard(240), cook, T), "old");   // a short silence
+  assert.equal(n.worth(heard(2 * 86400), null, T), "gone"); assert.equal(n.worth(heard(2 * 86400, false), null, T), "gone"); assert.equal(n.worth({ ...heard(0), heard: null }, null, T), "gone");   // nothing is cooking: no number
+  assert.equal(n.worth(heard(3 * 3600), cook, T), "old"); assert.equal(n.worth(heard(3 * 3600), { ...cook, bare: T - 9000, out: T - 9300 }, T), "now");   // the highest temperature of what is resting is no reading that gets old
+  assert.equal(n.spoken(heard(2 * 86400), null, undefined, T).includes("83"), false); assert.match(n.spoken(heard(3 * 3600), cook, "Beef roast", T), /last 83 degrees/);
+});
+
 test("English in Fahrenheit", async () => {
   await n.speak(english, ZONE, "F");
   assert.equal(n.degrees(117.6), "118°"); assert.equal(n.degrees(117.64, 1), "117.6°"); assert.equal(n.degrees(null), "–"); assert.equal(n.degrees(NaN), "–"); assert.equal(n.degrees(-0.3), "0°"); assert.equal(n.degrees(-5), "−5°");

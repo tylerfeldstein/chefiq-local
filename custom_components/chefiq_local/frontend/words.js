@@ -90,12 +90,16 @@ export const signal = (dbm) => t(dbm == null ? "signal.none" : dbm >= -65 ? "sig
 export const bars = (dbm) => (dbm == null ? 0 : dbm >= -65 ? 4 : dbm >= -78 ? 3 : dbm >= -88 ? 2 : 1);
 
 // One sentence for each probe, as somebody would say it. name: of the food. now: the time of the server
+// What a number of a thermometer is worth: "now" is what it reads, "old" is the last one of a food that is still cooking, or of something found a few minutes ago, and
+// is shown as such. "gone" tells nobody anything any more, so there is no number
+export const QUIET = 180, RECENT = 600;   // seconds: silent, and as long as a thermometer without a cook counts as in use
+export const worth = (probe, cook, now) => { const old = probe.heard ? now - probe.heard : Infinity; return cook?.bare || (!probe.quiet && old <= QUIET) ? "now" : cook || old < RECENT ? "old" : "gone"; };
 export const spoken = (probe, cook, name, now = Date.now() / 1000) => {
   const say = (v) => t("say.degrees", { n: Math.round(shown(v)) }), what = cook && name ? `${probe.name}, ${name}` : probe.name, old = probe.heard ? now - probe.heard : null, all = (list) => `${what}: ${list.join(", ")}.`;
   if (!probe.heard) return all([t("say.never")]);
   if (probe.docked && !cook?.bare) return all([t("say.docked")]);
   const heart = cook?.spot != null ? probe.tips?.[cook.spot] : probe.core, reached = cook?.stage === "reached" && !cook.out;
-  if (probe.quiet) return all([...(reached ? [t("say.reached", { goal: goal(cook.alert) })] : []), t("say.quiet", { long: long(old) }), ...(known(heart) ? [t("say.last", { degrees: say(heart) })] : [])]);
+  if (probe.quiet) return all([...(reached ? [t("say.reached", { goal: goal(cook.alert) })] : []), t("say.quiet", { long: long(old) }), ...(known(heart) && worth(probe, cook, now) !== "gone" ? [t("say.last", { degrees: say(heart) })] : [])]);
   if (!known(heart)) return all([t("say.nothing")]);
   if (cook?.bare) return all([t("say.bare", { degrees: say(cook.peak ?? heart) })]);
   const list = [cook ? t("say.middle", { degrees: say(heart) }) : say(heart)];

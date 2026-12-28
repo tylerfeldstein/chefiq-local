@@ -12,13 +12,13 @@ import { manage } from "./manage.js";
 import { agree, air15, core, dips, edge, hope, middle, oven, rate, restState, sensors, trend, versus, whole } from "./numbers.js";
 import { badge, esc, icon, shape, stageOf } from "./parts.js";
 import { hand, table } from "./table.js";
-import { ago, ahead, between, by, clock, day, degrees, food, goal, inCelsius, inside, language, mark, more, pace, percent, range, shown, shownBy, signature, span, spans, speak, spoken, t, told, vague } from "./words.js";
+import { QUIET, RECENT, ago, ahead, between, by, clock, day, degrees, food, goal, inCelsius, inside, language, mark, more, pace, percent, range, shown, shownBy, signature, span, spans, speak, spoken, t, told, vague } from "./words.js";
 import { styles } from "./styles.js";
 
 const PREFIX = "chefiq_local/";
 const UNDO_MS = 10000;      // how long the way back is shown
 const GREASY_MS = 600;      // a second touch this soon after a press is the same wet finger
-const OLD = 60, QUIET = 180;   // seconds without a reading: amber, and then the number no longer counts
+const OLD = 60;   // seconds without a reading until the page says so. After QUIET the number no longer counts
 const SLOW_MS = 5000;       // an answer that takes longer may never come
 const SILENT_MS = 20000;    // the server speaks every 5 seconds. After this long without a word the connection is gone, whatever it says itself
 const NEW_MS = 600;         // a panel that just opened takes no presses: the finger that opened it may still tap
@@ -149,7 +149,7 @@ class ChefiqPage extends manage(HTMLElement) {
   hush() { this.bar = null; this.draw(); }
 
   food(id) { return this.foods.find((f) => f.id === id) ?? { id, name: t("food.other"), short: t("short.other"), look: "other", marks: [], span: [80, 212] }; }
-  get warm() { const now = this.time(); return (this.probes ?? []).filter((p) => this.cooks[p.key] || (p.heard && p.core != null && now - p.heard < 600)).sort((a, b) => a.number - b.number); }
+  get warm() { const now = this.time(); return (this.probes ?? []).filter((p) => this.cooks[p.key] || (p.heard && p.core != null && now - p.heard < RECENT)).sort((a, b) => a.number - b.number); }
   // A cold one that went silent with nothing on it was put away, and that is no trouble
   get active() { return this.warm.filter((p) => !this.done(p) && !this.idles(p) && (this.cooks[p.key] || !this.quiet(p) || p.core > 90 || p.air > 100)); }
   // Out of its dock, with nothing on it, and as warm as the kitchen: it waits on the counter
@@ -289,9 +289,11 @@ class ChefiqPage extends manage(HTMLElement) {
     return `<section class="duo ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)}" data-k="${p.key}" aria-label="${esc(`${p.name}, ${this.name(p)}`)}">${this.strip(p, c, p === this.active[0], true)}
       <button class="look" data-do="which" data-id="${p.key}" data-on="look" aria-label="${esc(`${this.spoken(p, c)} ${t("show_curves")}`)}">${this.temp(p, c)}${this.row(p, c, true)}</button><div class="keys" style="--cols:${c ? this.cols(c) : "1fr 1fr"}">${c ? this.main(p, c) : this.asks(p)}</div></section>`;
   }
-  // The first one on the page has the key that opens Home Assistant's side bar, where that is hidden
+  // The first one on the page has the way back, or the key that opens Home Assistant's side bar where that is hidden
   get drawer() { const { dockedSidebar, kioskMode, auth } = this.home; return (this.slim || dockedSidebar === "always_hidden") && !kioskMode && !auth?.external?.config?.hasSidebar; }
-  drawerKey() { return this.drawer ? `<button class="round" data-do="drawer" aria-label="${t("drawer")}">${icon("menu")}</button>` : ""; }
+  // Where somebody came from who opened the page with a card or a link on a dashboard, so that the way back is where Home Assistant has it too
+  get came() { const from = history.state?.from, own = this.way?.prefix || `/${this.menu?.page ?? "cook"}`; return typeof from === "string" && from !== own && !from.startsWith(`${own}/`) ? from : null; }
+  drawerKey() { return this.came ? `<button class="round" data-do="leave" aria-label="${t("back")}">${icon("left")}</button>` : this.drawer ? `<button class="round" data-do="drawer" aria-label="${t("drawer")}">${icon("menu")}</button>` : ""; }
   corner() { return `<div class="corner">${this.drawerKey()}${this.menu?.manage && this.probes ? `<button class="round" data-do="go" data-id="settings" aria-label="${t("settings")}">${icon("tune")}</button>` : ""}</div>`; }
   strip(p, c, first, several) {
     const age = this.age(p), key = first ? this.drawerKey() : "", mini = this.scrolled && !this.wide && this.active.length === 1, away = age == null || this.quiet(p) || p.docked;
@@ -328,7 +330,7 @@ class ChefiqPage extends manage(HTMLElement) {
     const right = (b, sub, kind = "") => `<div class="goal"><b class="${kind}">${b}</b><span>${sub}</span></div>`, state = shape(stage) + word(stage);
     const miss = this.misses(c, p), target = c?.alert != null ? `<${tag} class="goal" ${press} aria-label="${t("target.now", { goal: aim, stage: word(stage) })}"><b>${over || stage === "reached" ? aim : t("to_goal", { goal: aim })}</b><span class="${miss != null ? "amber" : ""}">${miss != null ? t("on_plate", { goal: t("about", { what: goal(miss) }) }) : stage === "soon" && !over ? state : c.plate != null ? t("on_plate", { goal: goal(c.plate) }) : t("target")}</span></${tag}>` : c && !small ? `<${tag} class="goal" ${press}><b class="word">${t("no_target")}</b><span>${t("set_target")}</span></${tag}>` : "";
     const pacing = c && !c.out && p.rate != null && Math.abs(p.rate) < 1 && p.air > 120 && now - c.began < 2700 && p.core < 100 ? left(t("warming"), t("middle_soon"), "wide") : p.rate == null ? left(t("measuring"), t("pace_soon"), "wide") : left(pace(p.rate), t("in_10"));
-    if (stage === "quiet") return `<div class="row">${left(p.heard ? ago(this.age(p)) : t("stage.quiet"), c?.out ? t("closer") : t("last_heard", { when: p.heard ? clock(p.heard) : t("never") }), "amber")}${c?.out ? right(t("out_for", { span: span(now - c.out) }), state, "word") : target || right(t("stage.quiet"), shape("quiet") + t("out_of_reach"), "word")}</div>`;
+    if (stage === "quiet") return `<div class="row">${left(p.heard ? ago(this.age(p)) : t("stage.quiet"), c?.out ? t("closer") : p.heard ? t("last_heard", { when: clock(p.heard) }) : t("out_of_reach"), "amber")}${c?.out ? right(t("out_for", { span: span(now - c.out) }), state, "word") : target || right(t("stage.quiet"), shape("quiet") + t("out_of_reach"), "word")}</div>`;
     if (stage === "docked") return `<div class="row">${left(word("docked"), p.battery == null ? "" : t("battery.at", { n: percent(p.battery) }), "wide")}${c?.out ? right(t("out_for", { span: span(now - c.out) }), "", "word") : target}</div>`;
     if (!c) return `<div class="row">${pacing}</div>`;
     if (c.out) {
@@ -408,7 +410,7 @@ class ChefiqPage extends manage(HTMLElement) {
     } else if (p.docked || this.quiet(p)) {   // what it did when it was last heard says nothing about now
       if (p.air != null) add(degrees(p.air), t("air_then"));
       if (c && !c.waits) add(span(heated(c, now)), t("in_heat"));
-      if (p.battery <= 20) add(percent(p.battery), t("battery"), "low");
+      if (p.battery != null && p.battery <= 20) add(percent(p.battery), t("battery"), "low");
     } else {
       const r = rate(rows, c?.spot) ?? p.rate, how = trend(rows, c?.spot), e = edge(rows, c?.spot);
       if (p.air != null) add(degrees(p.air), t("air.small"));
@@ -616,6 +618,7 @@ class ChefiqPage extends manage(HTMLElement) {
     if (what === "out" && Date.now() - (this.shut ?? 0) < 1200) return;   // it lies where the key of the panel was
     const pressed = (text) => (this.active.length > 1 && p ? [`${this.name(p, true)}: ${text}`, { undo: { probe: id }, badge: badge(p) }] : [text, { undo: { probe: id } }]);
     if (what === "drawer") this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
+    else if (what === "leave") history.back();
     else if (what === "what") this.show({ is: "what", id, badge: badge(p) });
     else if (what === "close") this.close();
     else if (what === "far") { this.show({ is: "far" }); this.wake(); }
