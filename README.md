@@ -146,6 +146,12 @@ the Home Assistant app.
 | `tests/` | `unit/` (`tests/unit/run.sh`), `inside/` (in Home Assistant's own container), `end-to-end/` (a whole Home Assistant and a browser), and the `simulator/` they share |
 | `dev/` | `preview.py` shows the page with simulated food, `house/` starts a Home Assistant to try things in, `pictures.mjs`, `screenshots.mjs` and `moving.mjs` take the pictures of the guides |
 
+## Contributing
+
+Problems, files from other thermometers, translations and code are all welcome. [Contributing](CONTRIBUTING.md) shows how, and
+everybody who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md). [Accessibility](ACCESSIBILITY.md) says what there is for
+screen readers, keyboards and tired eyes. If you've found a security problem, please [report it privately](SECURITY.md) and not in an issue.
+
 ## Donate
 
 It's free, and it stays that way. My bank account is open source too: anyone can look, and there's not much to see. If this saved your roast, buy me a coffee, or toss a few sats my way. It keeps me fed, and it keeps me tinkering until someone hires me.
