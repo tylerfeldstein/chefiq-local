@@ -53,7 +53,8 @@ export const by = (difference, digits = 0) => (known(difference) ? `${number(sho
 export const pace = (difference) => more(difference, known(difference) && Math.abs(shownBy(difference)) < 9.95 ? 1 : 0);
 // A target as it was set: 54.5° stays 54.5°, and 130° is not 130.0°
 export const goal = (f) => { const v = Math.round(shown(f) * 10) / 10; return `${number(v, Number.isInteger(v) ? 0 : 1)}°`; };
-export const range = (low, high) => (Math.round(shown(low)) === Math.round(shown(high)) ? t("about", { what: degrees(high) }) : t("from_to", { from: number(shown(low), 0), to: degrees(high) }));
+const joined = (text) => text.replaceAll(" ", "\u00a0");   // so that no line ends in the middle of it
+export const range = (low, high) => joined(Math.round(shown(low)) === Math.round(shown(high)) ? t("about", { what: degrees(high) }) : t("from_to", { from: number(shown(low), 0), to: degrees(high) }));
 export const unit = () => (celsius ? "°C" : "°F");
 export const digits = (f, places = 1) => (known(f) ? number(shown(f), places).replace("−", "-") : "");   // for a table: no sign for degrees, no long minus
 export const percent = (n) => t("percent", { n });
@@ -67,8 +68,8 @@ export const clock = (at) => join(minutes(at));
 export const brief = (at) => bare(minutes(at));            // without AM or PM
 export const hour = (at) => (look.half ? join(pieces(at, { hour: "numeric" })) : clock(at));
 // "7:10 to 7:35 PM": the half of the day is said once if both share it
-export const between = (from, to) => { const a = clock(from), b = clock(to), half = (parts) => parts.find((p) => p.type === "dayPeriod")?.value; return a === b ? a : t("from_to", { from: half(minutes(from)) === half(minutes(to)) ? brief(from) : a, to: b }); };
-export const day = (at) => maker("DateTimeFormat", look.language, { weekday: "short", month: "short", day: "numeric", timeZone: look.zone }).format(new Date(at * 1000));
+export const between = (from, to) => { const a = clock(from), b = clock(to), half = (parts) => parts.find((p) => p.type === "dayPeriod")?.value; return joined(a === b ? a : t("from_to", { from: half(minutes(from)) === half(minutes(to)) ? brief(from) : a, to: b })); };
+export const day = (at) => joined(maker("DateTimeFormat", look.language, { weekday: "short", month: "short", day: "numeric", timeZone: look.zone }).format(new Date(at * 1000)));
 export const weekday = (at) => maker("DateTimeFormat", look.language, { weekday: "short", timeZone: look.zone }).format(new Date(at * 1000));
 // Year, month, day, hour, minute and second there where the clock is
 const parts = (at) => Object.fromEntries(maker("DateTimeFormat", "en-US", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: look.zone }).formatToParts(new Date(at * 1000)).map((p) => [p.type, p.value]));
@@ -78,7 +79,7 @@ export const span = (seconds) => { const m = Math.round(Math.abs(seconds) / 60),
 export const ago = (seconds) => (seconds < 45 ? t("now") : t("ago", { span: span(Math.max(60, seconds)) }));
 export const ahead = (seconds) => span(Math.max(60, seconds < 3600 ? seconds : 300 * Math.round(seconds / 300)));   // hours ahead nobody knows the minute
 // "25 to 40 min": the unit is said once
-export const spans = (from, to) => (Math.round(Math.max(60, to) / 60) < 60 ? t("span.range", { from: Math.max(1, Math.round(from / 60)), to: Math.max(1, Math.round(to / 60)) }) : t("from_to", { from: ahead(from), to: ahead(to) }));
+export const spans = (from, to) => (ahead(from) === ahead(to) ? ahead(to) : Math.round(Math.max(60, to) / 60) < 60 ? t("span.range", { from: Math.max(1, Math.round(from / 60)), to: Math.max(1, Math.round(to / 60)) }) : t("from_to", { from: ahead(from), to: ahead(to) }));
 export const vague = (f) => f.late - f.early > 4 * 3600;   // when it can be ready that much earlier or later, a time would only mislead
 export const long = (seconds) => { const m = Math.round(Math.abs(seconds) / 60), h = Math.floor(m / 60); return Math.abs(seconds) < 30 ? t("long.none") : [h && t("long.h", { n: h }), (m % 60 || !h) && t("long.min", { n: Math.max(1, m % 60) })].filter(Boolean).join(" "); };
 

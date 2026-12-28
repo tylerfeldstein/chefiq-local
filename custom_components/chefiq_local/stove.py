@@ -3,6 +3,7 @@
 import asyncio
 from collections import defaultdict
 from datetime import timedelta
+from functools import partial
 import logging
 import time
 
@@ -11,6 +12,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP, UnitOfTemperature
 from homeassistant.core import CoreState, callback
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
 
 from . import alerts, phones, probes, station
 from .const import DOCS, DOMAIN, PAGES, PROBE, SEEKERS, STATION, TITLE
@@ -28,6 +30,8 @@ SHARE = 20            # and at least this many times what the last one took, so 
 BEGINNING = 180       # seconds after a start in which receivers and phones may still be on their way
 UNKNOWN = 300         # seconds in which a probe said only what nobody understands
 SET_BACK = 30         # seconds. A clock that jumps further than that is noticed
+
+HALVES = {"US", "CA", "AU", "NZ", "PH", "IN", "PK", "BD", "EG", "SA", "CO", "MY"}   # the countries that write a time of day in two halves
 
 
 class Stove:
@@ -105,8 +109,14 @@ class Stove:
     @callback
     def units(self):
         """True if the unit of the house changed."""
+        self.kitchen.clock = self.written
         before, self.kitchen.celsius = self.kitchen.celsius, self.hass.config.units.temperature_unit == UnitOfTemperature.CELSIUS
         return before != self.kitchen.celsius
+
+    def written(self, moment):
+        """A time of day as people write it where the house stands."""
+        there = dt_util.as_local(dt_util.utc_from_timestamp(moment))
+        return f"{there.hour % 12 or 12}:{there:%M} {'AM' if there.hour < 12 else 'PM'}" if self.hass.config.country in HALVES else f"{there:%H:%M}"
 
     @property
     def title(self):
@@ -117,6 +127,7 @@ class Stove:
         """Makes the kitchen fit to the entry. It can be called at any time, and what is right already stays as it is."""
         kitchen, wanted, now = self.kitchen, probes.listed(self.entry), time.time()
         kitchen.phones = {key: phone["name"] for key, phone in self.entry.options.get("phones", {}).items()}
+        kitchen.auto = self.entry.options.get("auto", True)
         for cook in kitchen.cooks.values():
             cook["phones"] = [p for p in cook["phones"] if p in kitchen.phones]
         for key in [key for key in kitchen.probes if key not in wanted]:
@@ -259,7 +270,7 @@ class Stove:
             chosen = self.kitchen.phones
             page.tell({"type": "menu", "foods": menu(), "phones": [{"key": key, "name": name} for key, name in chosen.items()], "mine": phones.mine(self.hass, chosen, page.user),
                        "units": "C" if self.kitchen.celsius else "F", "manage": page.user.is_admin, "version": self.version, "page": self.panel.path, "title": self.title,
-                       "sidebar": self.entry.options.get("sidebar", True)})
+                       "sidebar": self.entry.options.get("sidebar", True), "auto": self.kitchen.auto})
             page.tell({"type": "past", "past": self.kitchen.past})
             for key in self.kitchen.probes:
                 page.tell({"type": "trail", "probe": key, "rows": self.kitchen.trail(key)})
@@ -346,7 +357,10 @@ class Stove:
             self.log("tick", "Following the cooks failed")
         for cook, kind, title, message in due:
             for phone in cook["phones"]:
-                self.send(phone, alerts.alert(cook["probe"], kind, title, message, f"/{self.panel.path}", loud=kind == "cold" and bool(cook["alert"] and FOODS[cook["food"]].get("slow"))))
+                self.send(phone, alerts.alert(cook["probe"], kind, title, message, f"/{self.panel.path}", loud=self.kitchen.loud(cook, kind), wraps=self.kitchen.wraps(cook)))
+        for key in self.kitchen.fresh:   # its page shows another stretch of the readings now
+            self.tell({"type": "trail", "probe": key, "rows": self.kitchen.trail(key)})
+        self.kitchen.fresh = []
         self.show_cards(now)
         self.happened()
         if due:
@@ -377,16 +391,18 @@ class Stove:
                 if not cook["asked"] or (now - cook["asked"] >= ASK_EVERY and self.hass.loop.time() >= self.rest_until):
                     cook["asked"] = now
                     if question := kitchen.question(cook):
-                        answer = await self.calculate(forecast, question["rows"], question["target"])
+                        answer = await self.calculate(partial(forecast, **question))
                         # Nobody pressed anything in the meantime
                         if kitchen.cooks.get(cook["probe"]) is cook and not cook["out"] and cook["alert"] == question["target"]:
                             kitchen.answer(cook, answer, now, question["rows"][-1][0])
                             self.changed()
                     else:
                         kitchen.answer(cook, None, now, 0)
-                if rows := kitchen.rest_question(cook):
-                    kitchen.rest_answer(cook, await self.calculate(carryover, rows))
-                    self.changed()
+                    if question := kitchen.rest_question(cook):
+                        answer = await self.calculate(partial(carryover, **question))
+                        if kitchen.cooks.get(cook["probe"]) is cook and cook["out"] == question["out"]:
+                            kitchen.rest_answer(cook, answer)
+                            self.changed()
                 self.fine(f"forecast {cook['id']}")
             except Exception:   # without a forecast the page still shows the temperatures, and the alerts still come. The next cook is asked too
                 self.log(f"forecast {cook['id']}", "The forecast failed")
@@ -429,10 +445,14 @@ class Stove:
     def pressed(self, event):
         """The key on an alert."""
         action = event.data.get("action") or ""
-        key = action.removeprefix(alerts.OUT)
-        if action.startswith(alerts.OUT) and key in self.kitchen.cooks:
-            now = time.time()
-            self.kitchen.press(key, now, lambda: self.kitchen.out(key, now))
+        what = next((one for one in (alerts.OUT, alerts.WRAPPED, alerts.SEEN) if action.startswith(one)), "")
+        key = action.removeprefix(what)
+        if what and key in self.kitchen.cooks:
+            now, kitchen = time.time(), self.kitchen
+            if what == alerts.SEEN:
+                kitchen.cooks[key]["chill"] = None
+            else:
+                kitchen.press(key, now, lambda: kitchen.out(key, now) if what == alerts.OUT else kitchen.mark(key, "wrapped", now))
             self.pressed_by_hand()
 
     # ---- what is wrong ----

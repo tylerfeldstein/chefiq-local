@@ -276,7 +276,7 @@ class Pressed(unittest.TestCase):
         self.hear(128, times=2)
         self.assertEqual(self.told.count("reached"), 2)
         [again] = [said for said in (self.k.tick(self.now + second) for second in range(0, 200, 5)) if said]
-        self.assertEqual(again[0][1:], ("reached", "Beef roast 128°", "It reached 125° 5 min ago."))   # also when the probe is silent now
+        self.assertEqual(again[0][1:], ("reached", "Beef roast 128°", "Take it out. It reached 125° 5 min ago."))   # also when the probe is silent now
         self.hear(130, times=60)
         self.assertEqual((self.told.count("reached"), self.k.news), (3, []))   # the last one after ten minutes
 
@@ -295,6 +295,13 @@ class Pressed(unittest.TestCase):
         self.hear(126)
         self.assertEqual([len(self.k.tick(self.now + 400 + second)) for second in (0, 5, 10)], [1, 0, 0])
 
+    def test_a_break_shows_in_the_curve(self):
+        self.hear(110)
+        self.press("out", self.now)
+        self.hear(109, times=20, air=80)
+        self.press("back")
+        self.assertEqual([m["kind"] for m in self.cook["marks"]], ["off_heat", "on_heat"])
+
     def test_back_in_when_it_is_warm_enough_already(self):
         """What it was to reach lies behind it. Whoever puts it back wants more, and says how much."""
         self.hear(126)
@@ -311,8 +318,11 @@ class Pressed(unittest.TestCase):
         self.assertEqual((self.cook["plate"], self.cook["alert"]), (132, 122))   # a roast goes on rising
         self.k.answer(self.cook, ((3000, 3600, 4200), [[0, 120, 300]], (3, 6, 9, 900)), self.now, self.now)
         self.assertEqual(self.cook["alert"], 126)   # the forecast knows this one better
+        self.cook["began"] -= 3600
         self.k.answer(self.cook, ((300, 400, 500), [[0, 120, 300]], (3, 1, 9, 900)), self.now, self.now)
         self.assertEqual(self.cook["alert"], 126)   # and shortly before, it stays where it is
+        self.k.answer(self.cook, ((300, 400, 500), [[0, 120, 300]], (12, 20, 24, 900)), self.now, self.now)
+        self.assertLess(self.cook["alert"], 120)   # but not when it would get too hot
         self.press("change", food="brisket")
         self.assertEqual((self.cook["plate"], self.cook["alert"]), (None, None))
         self.press("change", alert=203)
@@ -484,6 +494,147 @@ class Pressed(unittest.TestCase):
         self.assertGreater(max(min(r[2:]) for r in few), 119)
 
 
+class ByItself(unittest.TestCase):
+    """A cook begins when the food goes into the heat, and nobody has to press anything."""
+
+    def go(self, rows, k=None, at=0):
+        k, told = k or new_kitchen(), []
+        for t, a, b, c, d, air in rows:
+            k.probes["one"].hear(T0 + at + t, air, [a, b, c, d])
+            told += [(at + t, kind) for _, kind, *_ in k.tick(T0 + at + t)]
+        return k, k.cooks.get("one"), told
+
+    @staticmethod
+    def still(seconds, core, air=70, after=0, outer=0):
+        return [(after + t, core, core + outer / 3, core + outer / 2, core + outer, air) for t in range(0, seconds, 20)]
+
+    def test_after_a_rest_on_the_counter(self):
+        k, cook, told = self.go(self.still(2400, 45))
+        self.assertIsNone(cook)   # it only lies there
+        k, cook, told = self.go(roast(hours=1), k, 2400)
+        self.assertEqual((cook["food"], cook["auto"], cook["phones"], [kind for _, kind in told]), ("other", True, ["phone"], ["began"]))
+        self.assertAlmostEqual(cook["began"], T0 + 2400, delta=90)
+        self.assertLess(told[0][0] - 2400, 300)
+
+    def test_somebody_says_what_it_is(self):
+        """Also when their page did not know yet that it has begun."""
+        for how in ("start", "change"):
+            k, cook, _ = self.go(roast(hours=1))
+            began = cook["began"]
+            k.start("one", "beef-roast", 125, [], "Somebody", T0 + 3600) if how == "start" else k.change("one", food="beef-roast", alert=125, phones=[])
+            self.assertIs(k.cooks["one"], cook)
+            self.assertEqual((cook["food"], cook["alert"], cook["auto"], cook["began"]), ("beef-roast", 125, False, began))
+            self.assertEqual(k.usual, [])   # and these are the phones that hear of the next one
+            with self.assertRaises(kitchen.Refused):
+                k.start("one", "beef-roast", 125, [], "Somebody", T0 + 3600)
+
+    def test_in_a_pan(self):
+        for thick in (1.3, 2.5, 3.8):
+            k, cook, told = self.go(oven.pan(thick, waits=900, minutes=8 if thick < 2 else 18))
+            self.assertIsNotNone(cook, thick)
+            self.assertAlmostEqual(cook["began"], T0 + 900, delta=60)
+
+    def test_what_is_no_cook(self):
+        cases = {"a needle without food in the oven": [(t, *[min(300, 70 + t * 1.2)] * 4, min(350, 70 + 4 * t)) for t in range(0, 900, 20)],
+                 "a warm hand": self.still(200, 72) + [(200 + t, *[72 + min(20, t / 10)] * 3, 70, 74) for t in range(0, 600, 20)],
+                 "hot water": self.still(200, 72) + [(200 + t, 128, 129, 129, 130, 90) for t in range(0, 300, 20)],
+                 "a hot day": self.still(4000, 60, air=104, outer=5),
+                 "meat that gets warm on the counter": [(t, 40 + t / 400, 41 + t / 390, 43 + t / 380, 46 + t / 370, 72) for t in range(0, 7200, 20)]}
+        for name, rows in cases.items():
+            with self.subTest(name):
+                self.assertIsNone(self.go(rows)[1])
+        for name, how in (("it lies in its dock", dict(docked=True)), ("somebody does not want it", dict(auto=False))):
+            with self.subTest(name):
+                k = new_kitchen()
+                k.auto = how.get("auto", True)
+                k.probes["one"].docked = how.get("docked")
+                self.assertIsNone(self.go(roast(hours=1), k)[1])
+
+    def test_what_is_over_does_not_begin_again(self):
+        k, cook, _ = self.go(roast(hours=1))
+        k.change("one", food="beef-roast")
+        k.end("one", T0 + 3600)
+        k, cook, _ = self.go([r for r in roast(hours=1.5) if r[0] > 3600], k)
+        self.assertIsNone(cook)
+        k, cook, _ = self.go(self.still(600, 45), k, 5400)
+        k, cook, _ = self.go(roast(hours=0.5), k, 6000)   # but the next piece does
+        self.assertAlmostEqual(cook["began"], T0 + 6000, delta=90)
+
+    def test_basted_and_back(self):
+        k, cook, told = self.go(roast(hours=1.6, door=((3000, 3090),)))
+        self.assertEqual((cook["out"], cook["marks"]), (None, []))   # a short look is seen in the air
+        k, cook, told = self.go(roast(hours=1))
+        warm = [r for r in roast(hours=1.6) if r[0] > 3600]
+        core = min(warm[0][1:5])
+        k, cook, _ = self.go(self.still(480, core, air=75, outer=30), k, 3600)
+        k, cook, _ = self.go([(t, *r) for t, *r in warm], k, 480)
+        self.assertEqual([m["kind"] for m in cook["marks"]], ["off_heat", "on_heat"])
+        self.assertAlmostEqual(cook["marks"][0]["at"], T0 + 3600, delta=60)
+        self.assertAlmostEqual(cook["marks"][1]["at"], T0 + 4080, delta=90)
+        self.assertIsNone(cook["out"])
+
+    def test_the_last_rest(self):
+        """Without a target too. And when it goes in once more, the cook goes on."""
+        k, cook, told = self.go(roast(hours=3, out=7800))
+        self.assertTrue(cook["out"] and cook["by_itself"])
+        self.assertAlmostEqual(cook["out"], T0 + 7800, delta=240)
+        self.assertNotIn("cold", [kind for _, kind in told])
+        last = k.probes["one"].trail[-1][2:]
+        k, cook, _ = self.go([(t, *last, 400) for t in range(0, 300, 20)], k, 3 * 3600)
+        self.assertEqual((cook["out"], [m["kind"] for m in cook["marks"]]), (None, ["off_heat", "on_heat"]))
+
+    def test_out_was_said_before_the_oven_was_opened(self):
+        k, cook, _ = self.go(roast(hours=2))
+        k.out("one", T0 + 7200)
+        k, cook, _ = self.go([r for r in roast(hours=2.1) if r[0] > 7200], k)
+        self.assertTrue(cook["out"])
+
+    def test_named_while_it_is_still_on_the_counter(self):
+        k, _, _ = self.go(self.still(300, 45))
+        cook = k.start("one", "beef-roast", 125, [], "Somebody", T0 + 300)
+        self.assertTrue(cook["waits"])
+        self.go(self.still(900, 45), k, 300)
+        self.go(roast(hours=0.5), k, 1200)
+        self.assertFalse(cook["waits"])
+        self.assertAlmostEqual(cook["began"], T0 + 1200, delta=90)
+
+    def test_nothing_is_kept_of_a_mistake(self):
+        k, cook, _ = self.go(roast(hours=0.2))
+        self.assertTrue(cook["auto"])
+        k.probes["one"].docked = True
+        k.tick(T0 + 760)
+        self.assertEqual((k.cooks, k.past), ({}, []))
+
+
+class Thickness(unittest.TestCase):
+    """How thick a cut is can be told. It is asked only where the notches on the needle can measure it."""
+
+    def test_only_a_cut_has_one(self):
+        k = new_kitchen()
+        k.probes["one"].hear(T0, 70, [45, 45, 45, 45])
+        cook = k.start("one", "steak", 130, [], "Somebody", T0, thick=2.5)
+        self.assertEqual((cook["thick"], k.view(T0)["cooks"]["one"]["thick"]), (2.5, 2.5))
+        k.change("one", alert=125)
+        self.assertEqual(cook["thick"], 2.5)
+        k.change("one", food="beef-roast")
+        self.assertIsNone(cook["thick"])
+        self.assertEqual([name for name, food in foods.FOODS.items() if food.get("cut")], ["steak", "salmon", "fish"])
+
+    def test_a_steak_in_a_pan(self):
+        """The time, and how far it goes on rising, from the needle alone: the air says nothing there."""
+        for thick in (2.5, 3.8):
+            whole = oven.pan(thick, minutes=40)
+            end = whole[(whole[:, 1:5].min(1) >= 125).argmax(), 0]
+            rows = [[r[0], r[5], *r[1:5]] for r in oven.pan(thick, minutes=40, out=end).tolist()]
+            half = [r for r in rows if r[0] <= end * 0.6]
+            (early, likely, late), *_ = forecast.forecast(half, 125, thick=thick)
+            self.assertAlmostEqual(likely, end - half[-1][0], delta=0.2 * end)
+            start = min(r[2] for r in rows if r[0] >= end)
+            true = max(min(r[2:6]) for r in rows) - start
+            low, likely, high, _ = forecast.carryover([r for r in rows if r[0] <= end + 300], end, thick=thick)
+            self.assertTrue(low - 1.5 <= true <= high + 1.5, (thick, low, true, high))
+
+
 class Carryover(unittest.TestCase):
     def test_the_rise_after_it_comes_out(self):
         """Against the simulated oven, which is another model. The truth has to be in the range that is shown."""
@@ -592,7 +743,7 @@ class Phones(unittest.TestCase):
         k = new_kitchen()
         k.celsius = True
         _, said = follow(k, roast(hours=3), alert=129.2)
-        self.assertRegex(" ".join(next(one for one in said if one[1] == "reached")[2:]), r"^Beef roast 54° It reached 54°\.$")
+        self.assertRegex(" ".join(next(one for one in said if one[1] == "reached")[2:]), r"^Beef roast 54° Take it out. It reached 54°\.$")
         k.change("one", alert=130.1)
         self.assertEqual(k.goal(k.cooks["one"]["alert"]), "54.5°")
 
@@ -633,7 +784,7 @@ class Phones(unittest.TestCase):
         beef, bird = sent["Beef roast"][-1][1], sent["Chicken"][-1][1]
         self.assertRegex(beef["message"], r"^Air \d+°$")   # no target, so no time
         self.assertGreater(sum(bool(re.match(r"[\w ]+ left · Air \d+°$", c["message"])) for _, c in sent["Chicken"]), 5)
-        self.assertRegex(bird["message"], r"^Ready for [\w ]+ · Air \d+°$")
+        self.assertRegex(bird["message"], r"^Take it out, since [\w ]+ · Air \d+°$")
         self.assertEqual([c["data"]["notification_icon"] for c in (beef, bird)], ["mdi:numeric-1-circle", "mdi:numeric-2-circle"])
         self.assertEqual(sent["Chicken"][0][1]["data"]["notification_icon_color"], "#f2c230")
         k.probes["two"].heard -= 700
@@ -696,10 +847,10 @@ class Fire(unittest.TestCase):
 
     def test_a_fire_that_dies(self):
         k, cook, told, now = self.cook([240] * 120 + [240 - 2.4 * i for i in range(60)])
-        self.assertEqual([kind for _, kind in told], ["cold"])
+        self.assertEqual([kind for _, kind in told], ["cold"] * 4)   # it rings again, like the target does
         self.assertLess(told[0][0], 120 + 35)
         self.assertFalse(k.stalled(cook, now))
-        self.assertIn("The heat is going", next(iter(alerts.cards(k, "phone", now, PAGE).values()))[1]["message"])
+        self.assertIn("Losing heat", next(iter(alerts.cards(k, "phone", now, PAGE).values()))[1]["message"])
         self.assertIn("sound", alerts.alert("one", "cold", "", "", PAGE, loud=True)["data"]["push"])
 
     def test_a_look_under_the_lid(self):
@@ -711,6 +862,100 @@ class Fire(unittest.TestCase):
         """It is lower and stays there, and it is still hot enough."""
         k, cook, told, now = self.cook([275] * 120 + [275 - 5 * i for i in range(10)] + [225] * 90)
         self.assertEqual((told, k.going(cook, now)), ([], None))
+
+    def test_a_second_fire_that_dies(self):
+        dies = [240 - 2.4 * i for i in range(40)]
+        k, cook, told, now = self.cook([240] * 120 + dies + [240] * 90 + dies)
+        self.assertEqual([sum(kind == "cold" and first <= minute < last for minute, kind in told) > 0 for first, last in ((120, 160), (160, 250), (250, 300))], [True, False, True])
+
+    def test_somebody_is_on_it(self):
+        """The key on the alert, a note, or air that rises again end the ringing."""
+        for how in ("seen", "note", "rises"):
+            with self.subTest(how):
+                k, cook, told, now = self.cook([240] * 120 + [240 - 2.4 * i for i in range(31)])
+                self.assertEqual([kind for _, kind in told], ["cold"])
+                if how == "seen":
+                    cook["chill"] = None
+                elif how == "note":
+                    k.mark("one", "other", now, "More wood")
+                for minute in range(1, 14):
+                    k.probes["one"].hear(now + 60 * minute, 167 + 2 * minute if how == "rises" else 167, [158, 159, 160, 161])
+                    told += [(0, kind) for _, kind, *_ in k.tick(now + 60 * minute)]
+                self.assertEqual(sum(kind == "cold" for _, kind in told), 3 if how == "rises" else 1)   # not after ten minutes any more
+
+    def test_no_stall_while_it_gets_warm_again(self):
+        k, cook, told, now = self.cook([240] * 120 + [150] * 20 + [240] * 30)
+        self.assertFalse(k.stalled(cook, now))
+        k, cook, told, now = self.cook([240] * 120 + [150] * 20 + [240] * 60)
+        self.assertTrue(k.stalled(cook, now))
+
+    def test_a_fire_that_runs_away(self):
+        k, cook, told, now = self.cook([215] * 180 + [215 + 4 * i for i in range(25)] + [320] * 60)
+        self.assertEqual([kind for _, kind in told], ["hot"])
+        k, cook, told, now = self.cook([215] * 180 + [240] * 90)
+        self.assertEqual(told, [])
+        k, cook, _, now = self.cook([215] * 180)
+        k.mark("one", "heat", now)
+        for minute in range(1, 60):
+            k.probes["one"].hear(now + 60 * minute, 300, [158, 159, 160, 161])
+            self.assertEqual(k.tick(now + 60 * minute), [])
+
+    def test_not_hot_enough(self):
+        k, cook, told, now = self.cook([195] * 120)
+        self.assertEqual([kind for _, kind in told], ["weak"])
+        self.assertIn("Not hot enough", next(iter(alerts.cards(k, "phone", now, PAGE).values()))[1]["message"])
+
+    def test_a_probe_that_is_silent_at_night(self):
+        k, cook, _, now = self.cook([240] * 120)
+        k.mark("one", "wrapped", now)
+        told = [one for minute in range(1, 200) for one in k.tick(now + 60 * minute)]
+        self.assertEqual([(kind, k.loud(cook, kind)) for _, kind, *_ in told], [("lost", False), ("silent", True)])
+        self.assertIn("Foil", told[1][3])
+        k.first = now + 200 * 60   # Home Assistant was off: then it was not the probe that was silent
+        cook["told"] = []
+        self.assertNotIn("silent", [kind for _, kind, *_ in k.tick(now + 210 * 60)])
+
+    def test_the_temperature_to_wrap_it_is_not_the_end(self):
+        k, cook, told, now = self.cook([240] * 120, alert=165, middle=lambda minute: 150 + minute / 7)
+        self.assertEqual({kind for _, kind in told}, {"soon", "reached"})
+        self.assertIn("Time to wrap", next(iter(alerts.cards(k, "phone", now, PAGE).values()))[1]["message"])
+        self.assertEqual(alerts.alert("one", "reached", "", "", PAGE, wraps=k.wraps(cook))["data"]["actions"][0]["title"], "Wrapped")
+        k.press("one", now, lambda: k.mark("one", "wrapped", now))
+        self.assertEqual((cook["alert"], cook["stage"], cook["marks"][-1]["kind"]), (203, "cooking", "wrapped"))
+        k.undo("one", now)
+        self.assertEqual((k.cooks["one"]["alert"], k.cooks["one"]["marks"]), (165, []))
+
+    def test_it_was_wrapped_and_nobody_pressed_anything(self):
+        """The next target comes by itself, and the phones hear of it."""
+        def go(k, first, minutes, core, air):
+            told = []
+            for minute in range(first, first + minutes):
+                k.probes["one"].hear(T0 + 60 * minute, air, [core, core + 1, core + 2, core + 3])
+                told += k.tick(T0 + 60 * minute)
+            return told
+        for alert, next_one in ((165, 203), (203, None)):
+            with self.subTest(alert):
+                k, cook, *_ = self.cook([240] * 120, alert=alert, middle=lambda minute: alert - 8 + minute / 12)
+                go(k, 120, 8, alert + 2, 75)
+                self.assertIsNotNone(cook["out"])
+                told = go(k, 128, 10, alert + 1, 240)
+                self.assertEqual((cook["out"], cook["alert"]), (None, next_one))
+                self.assertEqual([kind for _, kind, *_ in told if kind == "back"], ["back"])
+
+    def test_a_target_that_is_not_reached_is_not_shown(self):
+        k, cook, *_ = self.cook([240] * 5)
+        self.assertEqual([k.corner(cook, core) for core in (201.4, 202.6, 203)], ["201°", "202°", "203°"])
+
+    def test_a_long_rest_ends_above_140(self):
+        k, cook, *_ , now = self.cook([240] * 60, alert=None, middle=lambda minute: 200)
+        k.out("one", now)
+        told = []
+        for minute in range(1, 400):
+            core = 200 - minute / 6
+            k.probes["one"].hear(now + 60 * minute, 80, [core, core, core, core])
+            told += [(core, kind) for _, kind, *_ in k.tick(now + 60 * minute)]
+        self.assertEqual([kind for _, kind in told], ["keep"])
+        self.assertAlmostEqual(told[0][0], 145, delta=0.5)
 
     def test_it_begins_anew_when_somebody_says_that_the_heat_is_lower(self):
         k, cook, *_ , now = self.cook([275] * 60)

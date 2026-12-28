@@ -55,8 +55,9 @@ export const trend = (rows, spot = null, at = null) => {
 
 // ---- the air ----
 // The last quarter of an hour. swing is how far it goes up and down, without the odd reading at both ends
-export const air15 = (rows, at = null) => {
-  const some = until(rows, at), end = some.at(-1)?.[0], points = end == null ? [] : steady(some, end - 900).filter((r) => known(r[1]));
+// Not from the first ten minutes: then the air sensor itself is still getting warm
+export const air15 = (rows, at = null, from = -Infinity) => {
+  const some = until(rows, at), end = some.at(-1)?.[0], points = end == null ? [] : steady(some, Math.max(end - 900, from + 600)).filter((r) => known(r[1]));
   if (points.length < 4 || points.at(-1)[0] - points[0][0] < 240) return null;
   const air = points.map((r) => r[1]), low = part(air, 0.1), high = part(air, 0.9);
   return { average: air.reduce((a, b) => a + b) / air.length, low, high, swing: high - low };

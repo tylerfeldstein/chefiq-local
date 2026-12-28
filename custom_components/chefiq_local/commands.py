@@ -64,7 +64,7 @@ def _press(function):
     async def run(stove, msg, user):
         kitchen, now, key, word = stove.kitchen, time.time(), msg.get("probe"), msg["type"].split("/")[1]
         number = None
-        if word in ("start", "change", "out", "back", "end"):
+        if word in ("start", "change", "out", "back", "end") or (word == "mark" and kitchen.ends(key, msg["kind"])):
             number, _ = kitchen.press(key, now, lambda: function(kitchen, msg, user.name, now))
         else:
             function(kitchen, msg, user.name, now)
@@ -141,7 +141,7 @@ async def _test(stove, msg, user):
 
 
 async def _settings(stove, msg, user):
-    _set(stove, **{word: msg[word] for word in ("title", "sidebar") if word in msg})
+    _set(stove, **{word: msg[word] for word in ("title", "sidebar", "auto") if word in msg})
 
 
 def _set(stove, **options):
@@ -150,14 +150,16 @@ def _set(stove, **options):
 
 PROBE, COOK, STATION = {vol.Required("probe"): str}, {vol.Required("cook"): str}, {vol.Required("station"): str}
 FOOD, ALERT, PHONES = vol.In(FOODS), vol.Any(None, vol.All(vol.Coerce(float), vol.Range(60, 212))), [str]
+THICK = vol.Any(None, vol.All(vol.Coerce(float), vol.Range(0.5, 20)))   # cm
 NUMBER, NAME, COLOR = vol.All(int, vol.Range(1, 9)), vol.All(str, vol.Length(max=40)), vol.Match(r"^#[0-9a-f]{6}$")
 COMMANDS = (
     _watch(PAGES, "subscribe"),
     websocket_api.require_admin(_watch(SEEKERS, "seek")),
-    _command("start", {**PROBE, vol.Required("food"): FOOD, vol.Optional("alert", default=None): ALERT, vol.Optional("plate", default=None): ALERT, vol.Optional("phones", default=[]): PHONES},
-             _press(lambda k, m, who, now: k.start(m["probe"], m["food"], m["alert"], m["phones"], who, now, m["plate"]))),
-    _command("change", {**PROBE, vol.Optional("food"): FOOD, vol.Optional("alert"): ALERT, vol.Optional("plate"): ALERT, vol.Optional("phones"): PHONES},
-             _press(lambda k, m, who, now: k.change(m["probe"], **{word: m[word] for word in ("food", "alert", "plate", "phones") if word in m}))),
+    _command("start", {**PROBE, vol.Required("food"): FOOD, vol.Optional("alert", default=None): ALERT, vol.Optional("plate", default=None): ALERT, vol.Optional("phones", default=[]): PHONES,
+                       vol.Optional("thick", default=None): THICK},
+             _press(lambda k, m, who, now: k.start(m["probe"], m["food"], m["alert"], m["phones"], who, now, m["plate"], m["thick"]))),
+    _command("change", {**PROBE, vol.Optional("food"): FOOD, vol.Optional("alert"): ALERT, vol.Optional("plate"): ALERT, vol.Optional("phones"): PHONES, vol.Optional("thick"): THICK},
+             _press(lambda k, m, who, now: k.change(m["probe"], **{word: m[word] for word in ("food", "alert", "plate", "phones", "thick") if word in m}))),
     _command("out", PROBE, _press(lambda k, m, who, now: k.out(m["probe"], now))),
     _command("back", PROBE, _press(lambda k, m, who, now: k.back(m["probe"]))),
     _command("end", PROBE, _press(lambda k, m, who, now: k.end(m["probe"], now))),
@@ -177,7 +179,7 @@ COMMANDS = (
     _command("phones", {}, _phones, admin=True),
     _command("phones/choose", {vol.Required("keys"): [str]}, _choose, admin=True),
     _command("phones/test", {vol.Required("key"): str, vol.Required("kind"): vol.In(["alarm", "card"])}, _test, admin=True),
-    _command("settings", {vol.Optional("title"): vol.All(str, vol.Length(1, 40)), vol.Optional("sidebar"): bool}, _settings, admin=True),
+    _command("settings", {vol.Optional("title"): vol.All(str, vol.Length(1, 40)), vol.Optional("sidebar"): bool, vol.Optional("auto"): bool}, _settings, admin=True),
 )
 
 

@@ -138,7 +138,7 @@ export const manage = (Base) => class extends Base {
       ${this.linked(s) ? `<h3>${t("station.hears")}</h3>${this.heardAt(s).length ? list(this.heardAt(s).map((h) => this.hearing(...h))) : `<p class="quiet">${t("station.hears.none")}</p>`}` : ""}
       <section><h3>${t("details")}</h3><dl class="details">${fact(t("signal_to_ha"), s.signal == null ? "" : `<span class="heard"><b>${esc(s.via)}</b>${strength(s.signal)} <small>${dbm(s.signal)}</small></span>`)}${fact(t("last_heard.name"), s.heard ? this.since(s.heard) : t("never"))}${fact(t("address"), esc(s.address))}</dl><div class="stack">${s.use && !s.connected ? `<button class="key line" data-do="go" data-id="station">${t("station.again")}</button><p class="quiet small">${t("station.again.why")}</p>` : ""}<button class="key line" data-do="unpair" data-id="${s.key}">${t("station.unpair")}</button></div></section>`, `<button class="key red" data-do="named" data-id="${s.key}">${t("save")}</button>`);
     if (o.is === "unpair" && s) return this.frame(t("station.unpair.title", { name: s.name }), `<p>${t("station.unpair.text")}</p>`, `<div class="keys" style="--cols:1fr 1fr"><button class="key" data-do="base" data-id="${s.key}">${t("keep")}</button><button class="key red apart" data-do="unpaired" data-id="${s.key}">${t("station.unpair.short")}</button></div>`);
-    if (o.is === "number") { const f = this.found.find((x) => x.address === o.id), said = f?.suggests?.number, other = said && this.probes.find((x) => x.number === said); return this.frame(t("number.which"), `<p>${other ? t("number.says", { n: said, name: esc(other.name) }) : t("number.printed")}</p>${this.numbers(o)}`); }
+    if (o.is === "number") { const f = this.found.find((x) => x.address === o.id), said = f?.suggests?.number, other = said && this.probes.find((x) => x.number === said); if (said && !other) return this.frame(t("number.is", { n: said }), "", `<div class="keys" style="--cols:1fr"><button class="key red" data-do="add" data-id="${o.id}">${t("number.add", { name: t("probe.called", { n: said }) })}</button></div>`); return this.frame(t("number.which"), `<p>${other ? t("number.says", { n: said, name: esc(other.name) }) : t("number.printed")}</p>${this.numbers(o)}`); }
     return "";
   }
 
@@ -216,7 +216,8 @@ export const manage = (Base) => class extends Base {
     const { menu } = this;
     return `<nav class="card links" aria-label="${t("settings")}">${this.ways()}</nav>
       <div class="card"><label class="field"><span>${t("title")}</span><span class="say"><input type="text" name="title" data-enter="title" maxlength="40" value="${esc(menu.title)}" autocomplete="off" enterkeyhint="done"><button class="key" data-do="title">${t("save")}</button></span></label><p class="quiet small">${t("title.why")}</p>
-        <button class="way" role="switch" aria-checked="${menu.sidebar}" data-do="sidebar"><span><b>${t("sidebar")}</b><span>${t("sidebar.why")}</span></span><i class="switch"></i></button></div>
+        <button class="way" role="switch" aria-checked="${menu.sidebar}" data-do="sidebar"><span><b>${t("sidebar")}</b><span>${t("sidebar.why")}</span></span><i class="switch"></i></button>
+        <button class="way" role="switch" aria-checked="${menu.auto !== false}" data-do="auto"><span><b>${t("auto")}</b><span>${t("auto.why")}</span></span><i class="switch"></i></button></div>
       <div class="card"><h3>${t("guides")}</h3><div class="guides">${GUIDES.map((g) => away(`${DOCS}${g}.md`, t(`guide.${g}`))).join("")}</div></div>
       <div class="card"><a class="way" href="/config/integrations/integration/chefiq_local" data-do="ha" data-id="integrations/integration/chefiq_local"><span><b>${t("in_ha")}</b><span>${t("in_ha.sub")}</span></span>${icon("right", 20)}</a><p class="quiet small">${t("version", { version: esc(menu.version) })}. ${t("unofficial")}</p></div>`;
   }
@@ -228,7 +229,7 @@ export const manage = (Base) => class extends Base {
       () => (!radio ? `<div class="card"><div class="seeks" role="status"><i></i>${t("asking")}</div></div>` : radio.problem ? this.problem(radio.problem) : `<div class="card">${list(radio.receivers.map((r) => `<li class="plain"><span><b>${esc(r.name)}</b><span>${t(`kind_of.${r.kind}`)}</span></span>${r.active ? icon("check", 24) : `<span class="amber">${t("receiver.off")}</span>`}</li>`))}<p class="quiet small">${t("tour.receiver.more")}</p></div>`),
       () => this.addScreen(), () => (this.stations.length && !this.pairing ? `<div class="card">${list(this.stations.map((s) => `<li class="plain"><span><b>${esc(s.name)}</b><span>${this.state(s)}</span></span>${icon("check", 24)}</li>`))}</div>` : this.stationScreen()), () => this.phonesScreen(),
       () => `<div class="idle" data-host="idle" data-k="idle"></div><div class="card"><ul class="probes">${this.probes.map((p) => this.spare(p)).join("")}</ul></div>`][step]();
-    return `<div class="desk tour" data-k="tour ${this.tour}"><header class="head-of">${this.drawerKey()}<p class="quiet">${step < LAST ? t("tour.step", { n: step + 1, of: LAST }) : ""}</p>${step < LAST ? `<button class="key line later" data-do="later">${t("later")}</button>` : ""}</header><h1>${t(`tour.${this.tour}`)}</h1><p class="lead">${t(`tour.${this.tour}.text`)}</p>${inner}
+    return `<div class="desk tour" data-k="tour ${this.tour}"><header class="head-of">${this.drawerKey()}<p class="quiet">${step < LAST ? t("tour.step", { n: step + 1, of: LAST }) : ""}</p>${step < LAST ? `<button class="key line later" data-do="later">${t("later")}</button>` : ""}</header>${this.tour === "station" && this.stations.length ? `<h1>${t("tour.station.ready")}</h1>` : `<h1>${t(`tour.${this.tour}`)}</h1><p class="lead">${t(`tour.${this.tour}.text`)}</p>`}${inner}
       <div class="keys" style="--cols:${step && step < LAST ? "2fr 3fr" : "1fr"}">${step && step < LAST ? `<button class="key line" data-do="step" data-id="${step - 1}">${t("back")}</button>` : ""}<button class="key ${did ? "red" : ""}" data-do="step" data-id="${step + 1}" ${ready ? "" : "disabled"}>${t(step === LAST ? "tour.begin" : this.tour === "station" && !this.stations.length ? "tour.no_station" : this.tour === "alarms" && !this.phoneList?.some((p) => p.chosen) ? "tour.no_phone" : "tour.next")}</button></div></div>`;
   }
 
@@ -252,7 +253,7 @@ export const manage = (Base) => class extends Base {
     else if (what === "ask") this.show({ is: "number", id });
     else if (what === "add") {
       const f = this.found.find((x) => x.address === id), number = on ? Number(on) : null, name = number && number !== f?.suggests?.number ? t("probe.called", { n: number }) : f?.suggests?.name ?? "";
-      if (await this.ask("probe/add", { address: id, ...(number ? { number } : {}) })) { if (o) this.close(); this.say(t("added", { name })); }
+      if (await this.ask("probe/add", { address: id, ...(number ? { number } : {}) })) { if (o) this.close(); if (!this.tour) this.say(t("added", { name })); }
     }
     else if (what === "pair") this.pair(id, this.radio?.stations.find((x) => x.address === id)?.name ?? this.pairing?.name ?? t("station"));
     else if (what === "stop_pairing") { this.unpair(); this.draw(); }
@@ -270,6 +271,7 @@ export const manage = (Base) => class extends Base {
     else if (what === "test") { this.test = null; this.draw(); if (await this.ask("phones/test", { key: id, kind: on }, [t("test.sent")])) { this.test = { key: id, kind: on }; this.draw(); } }
     else if (what === "did") { if (id === "yes") { this.test = null; this.say(t("did.good")); } else { this.test.no = true; this.draw(); } }
     else if (what === "title") { const title = this.wrap.querySelector("[name=title]").value.trim(); if (title && title !== this.menu.title) await this.ask("settings", { title }) && this.say(t("saved")); }
+    else if (what === "auto") { const auto = this.menu.auto === false; this.menu.auto = auto; this.draw(); if (!await this.ask("settings", { auto })) { this.menu.auto = !auto; this.draw(); } }
     else if (what === "sidebar") { const sidebar = !this.menu.sidebar; this.menu.sidebar = sidebar; this.draw(); if (!await this.ask("settings", { sidebar })) { this.menu.sidebar = !sidebar; this.draw(); } }
     else if (what === "later") { sessionStorage.setItem(LATER, "1"); this.tour = null; this.unpair(); this.arrived = true; this.draw(); }
     else if (what === "step") { this.tour = STEPS[id] ?? null; this.unpair(); this.arrived = true; this.phoneList = null; this.scroller.scrollTop = 0; this.draw(); }

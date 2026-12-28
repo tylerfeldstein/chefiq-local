@@ -13,7 +13,7 @@ from .kitchen import minutes
 
 PAPER, GROUND, LIT, DEEP = "#f5f5f1", "#101010", "#ff5961", "#b20710"   # the colors of the page
 SLOWEST = 60
-OUT = "CHEFIQ_OUT_"   # the key on an alert, followed by the probe
+OUT, WRAPPED, SEEN = "CHEFIQ_OUT_", "CHEFIQ_WRAPPED_", "CHEFIQ_SEEN_"   # the keys on an alert, followed by the probe
 
 
 LASTS = 7.5 * 3600   # seconds. An iPhone ends a card after eight hours and then shows its last number for a while, so before that another one takes its place
@@ -40,7 +40,7 @@ def cards(kitchen, phone, now, page):
         core, reached, air = kitchen.core(cook), cook["stage"] == "reached", probe.trail[-1][1] if probe.trail else None
         if cook["bare"]:   # the probe lies on the counter, and what it says is not the food
             core = cook["peak"]
-        corner, air = "?" if core is None else kitchen.say(core), None if air is None else f"Air {kitchen.say(air)}"
+        corner, air = "?" if core is None else kitchen.corner(cook, core), None if air is None else f"Air {kitchen.say(air)}"
         if probe.quiet(now):
             news, rest = f"Last heard {minutes(now - probe.heard)} ago" if probe.heard else "Not heard yet", None
         elif cook["bare"]:
@@ -50,14 +50,16 @@ def cards(kitchen, phone, now, page):
             news, rest = f"Resting {minutes(now - cook['out'])}, {does}", None
         elif reached:
             waits = now - (cook["rang"] or now)
-            news, rest = "Ready" + (f" for {minutes(waits)}" if waits >= 120 else ""), air
+            news, rest = kitchen.asks(cook) + (f", since {minutes(waits)}" if waits >= 120 else ""), air
         elif going := kitchen.going(cook, now):
-            news, rest = "The heat is going", air and f"{air}, was {kitchen.say(going['was'])}"
+            news, rest = "Losing heat", air and f"{air}, was {kitchen.say(going['was'])}"
+        elif kitchen.weak(cook, now):
+            news, rest = "Not hot enough", air
         elif cook["still"]:
             news, rest = f"Standing still for {minutes(now - cook['still'])}", air
         else:
             left = kitchen.left(cook, now)
-            news, rest = left and f"{left[0].upper()}{left[1:]} left", air
+            news, rest = left and f"{left[0].upper()}{left[1:]}", air
         dark = int(probe.color[1:3], 16) < 90
         found[tag(cook, now)] = (corner, news, reached), {
             "title": kitchen.called(cook), "message": " · ".join(t for t in (news, rest) if t) or "Measuring", "data": {
@@ -71,12 +73,12 @@ def worth_sending(before, news, now):
     return before is None or before[1][2] != news[2] or (now - before[0] >= SLOWEST and before[1] != news)
 
 
-def alert(probe, kind, title, message, page, loud=False):
-    """loud: it rings through silence, like the target does. A fire that dies at night spoils a whole brisket."""
-    push = {"interruption-level": "active" if kind in ("soon", "rest", "rested") else "time-sensitive"}
+def alert(probe, kind, title, message, page, loud=False, wraps=False):
+    """loud: it rings through silence, like the target does. wraps: that is no end, it only gets wrapped now."""
+    push = {"interruption-level": "active" if kind in ("soon", "rest", "rested", "began", "back", "keep") else "time-sensitive"}
     if kind == "reached" or loud:
         push = {"interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1.0}}
-    actions = [{"action": f"{OUT}{probe}", "title": "It is out"}] if kind == "reached" else []
+    actions = {"reached": [{"action": f"{WRAPPED}{probe}", "title": "Wrapped"}] if wraps else [{"action": f"{OUT}{probe}", "title": "It is out"}], "cold": [{"action": f"{SEEN}{probe}", "title": "I am on it"}] if loud else []}.get(kind, [])
     return {"title": title, "message": message, "data": {
         "tag": f"chefiq-{probe}-alert", "url": page, "clickAction": page, "group": "chefiq", "actions": actions, "ttl": 0, "priority": "high", "push": push,
         **({"channel": "alarm_stream"} if kind == "reached" or loud else {})}}   # the same on Android

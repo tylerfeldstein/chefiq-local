@@ -7,6 +7,8 @@ const W = 1200, H = 640, FINE = 1600, EASE = 1200, NODES = 33, KEEP = 4;
 const PANELS = ["cooked", "raw", "lightRaw", "lightCooked", "glossRaw", "glossCooked", "fat", "face", "extra", "shadow", "depth", "drift", "done", "solid", "brown", "set"], P = PANELS.length;
 export const ASPECT = W / H;
 export { NEEDLE };
+// Whether the line can be seen that shows how far the heat had come: not in what was cooked through to the middle by then
+export const lined = (look, tips) => { const f = FOODS[look], known = tips?.filter((t) => t != null) ?? []; return !!f?.line && known.length > 0 && Math.min(...known) < f.line; };
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -65,7 +67,7 @@ const FRAGMENT = `#version 300 es
 precision highp float; precision highp int;
 in vec2 at; out vec4 color;
 uniform sampler2D sheet, needle;
-uniform vec2 size, sensors[4];
+uniform vec2 size, sensors[4], places[4];
 uniform vec4 from[${P}], place[${P}], needleAt;       // of every part: x, y in the sheet, x, y in the picture; width, height, scale, there or not
 uniform float curve[${NODES}], old[${NODES}], more[4], oldMore[4], lightTop, glossTop, closed, crust, through, withNeedle, ghost, grey, line, pixel, dyed;
 uniform vec2 turns, tones; uniform vec3 warm, dye;
@@ -79,7 +81,7 @@ vec3 part(int i, vec2 p, vec3 none) {
 float well(int i, vec2 p) { vec2 q = min(p - from[i].zw, place[i].xy - p + from[i].zw); return smoothstep(2., 9., min(q.x, q.y)); }   // 0 at the border of a part, where WebP mixes in its neighbour
 float grown(float v) { return v * v; }
 float nodes(float d, bool then) { float x = clamp(d, 0., 1.) * ${NODES - 1}.; int i = min(${NODES - 2}, int(x)); return then ? mix(old[i], old[i + 1], x - float(i)) : mix(curve[i], curve[i + 1], x - float(i)); }
-float around(vec2 p, bool then) { float sum = 0.; for (int i = 0; i < 4; i++) { vec2 d = (p - sensors[i]) / vec2(118., 135.); sum += exp(-dot(d, d)) * (then ? oldMore[i] : more[i]); } return sum; }
+float around(vec2 p, bool then) { float sum = 0.; for (int i = 0; i < 4; i++) { vec2 d = (p - places[i]) / vec2(118., 135.); sum += exp(-dot(d, d)) * (then ? oldMore[i] : more[i]); } return sum; }
 vec3 ramp(vec4 s[12], int n, float t) { vec3 c = s[0].rgb; for (int i = 1; i < n; i++) c = mix(c, s[i].rgb, clamp((t - s[i - 1].w) / (s[i].w - s[i - 1].w), 0., 1.)); return c; }
 vec3 ramp(vec4 s[6], float t) { vec3 c = s[0].rgb; for (int i = 1; i < 6; i++) if (s[i].w > 0.) c = mix(c, s[i].rgb, clamp((t - s[i - 1].w) / (s[i].w - s[i - 1].w), 0., 1.)); return c; }
 float chance(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y); }
@@ -87,7 +89,7 @@ float cloud(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); r
 vec3 film(vec3 c) { vec3 x = max(c, 0.) * ${EXPOSURE.toFixed(3)}, y = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); return mix(1.055 * pow(y, vec3(1. / 2.4)) - .055, 12.92 * y, lessThan(y, vec3(.0031308))); }
 vec3 embers(vec2 p) {   // the glow around the needle: at every sensor what it feels, and in between what lies between them
   vec2 a = sensors[0], way = sensors[3] - a; float u = dot(p - a, way) / dot(way, way), t = felt.x; for (int i = 1; i < 4; i++) t = mix(t, felt[i], clamp((p.x - sensors[i - 1].x) / (sensors[i].x - sensors[i - 1].x), 0., 1.));
-  float far = length(p - a - clamp(u, -.08, 1.1) * way) / (34. + 16. * cloud(p / vec2(150., 50.)) + .10 * t); return ramp(lean, stops, t) * (.20 * exp(-far * far) + .075 * exp(-far * .9));
+  float far = length(p - a - clamp(u, -.15, 1.35) * way) / (34. + 16. * cloud(p / vec2(150., 50.)) + .10 * t); return ramp(lean, stops, t) * (.20 * exp(-far * far) + .075 * exp(-far * .9));
 }
 void main() {
   vec2 p = at * PICTURE; float face = part(7, p, vec3(0.)).r, shade = mix(1., part(9, p, vec3(.5)).r * 2., withNeedle * well(9, p));
@@ -109,7 +111,7 @@ void main() {
     under = flesh * light * warm; gloss *= mix((1. + .9 * smoothstep(98., 128., t)) * (1. - .50 * clamp((t - 140.) / 22., 0., 1.) - .20 * clamp((t - 162.) / 25., 0., 1.)), 1. + .5 * smoothstep(100., 135., t), .7 * fat) * (1. - .5 * shut); gloss = min(gloss, .035) + min(max(gloss - .035, 0.), .12) * .55 + max(gloss - .155, 0.);   // the juice comes to the surface with the heat; well done meat is drier, but never dry; broad shine must not turn to milk, a bead of juice stays bright
     flesh = pow(flesh, vec3(1. + .12 * clamp(1. - light, -.3, .8)));                                // light that comes out of a dark spot has gone through more meat
     vec3 cut = film((flesh * light * warm + gloss * vec3(1.05, 1., .93)) * shade);
-    if (ghost > 0.) { float g = nodes(d, true) + around(p, true) - line, w = abs(g) / max(fwidth(g), .0001); vec2 m = p - vec2(480., 300.); float dash = smoothstep(.35, .5, abs(fract(atan(m.y * 1.9, m.x) * 11.) - .5) * 2.); cut = mix(cut, vec3(.96, .96, .94), ghost * .62 * (1. - smoothstep(.3, .7, fat)) * dash * smoothstep(1.5 * pixel + .6, .5 * pixel, w * pixel)); }
+    if (ghost > 0.) { float g = nodes(d, true) + around(p, true) - line, w = abs(g) / max(fwidth(g), .0001); vec2 m = p - vec2(480., 300.); float dash = smoothstep(.35, .5, abs(fract(atan(m.y * 1.9, m.x) * 11.) - .5) * 2.); cut = mix(cut, mix(vec3(.96, .96, .94), vec3(.16, .11, .08), smoothstep(.45, .6, dot(cut, vec3(.3, .55, .15)))), ghost * .7 * (1. - smoothstep(.3, .7, fat)) * dash * smoothstep(1.5 * pixel + .6, .5 * pixel, w * pixel)); }
     c = mix(c, cut, face);
   }
   // the light of the photograph falls off by itself; only towards the borders of the picture the board goes over into the ground of the page, unevenly. The food and the probe do not fade
@@ -172,7 +174,7 @@ function develop(s, canvas, width) {
   texture(file(food.alone ? color ?? "black" : s.name), 0);
   const from = new Float32Array(P * 4), place = new Float32Array(P * 4); PANELS.forEach((n, i) => { const p = food.at[n]; if (p && !food.alone) { from.set([p[0], p[1], p[4], p[5]], i * 4); place.set([p[2], p[3], p[6], 1], i * 4); } });
   const most = s.most, now = hottest(food, heat(food, shown.tips, shown.air), most && heat(food, most.tips, most.air)), then = s.ghost ? heat(food, s.ghost, null) : now, [first, to] = food.browns ?? [58, 112], outer = Math.max(...[...shown.tips, ...(most?.tips ?? [])].filter((t) => t != null), 0);
-  gl.uniform4fv(u.from, from); gl.uniform4fv(u.place, place); gl.uniform2f(u.size, ...food.size); gl.uniform2fv(u.sensors, NEEDLE.tips.flatMap(([x, y]) => [x * W, y * H]));
+  gl.uniform4fv(u.from, from); gl.uniform4fv(u.place, place); gl.uniform2f(u.size, ...food.size); for (const [at, list] of [[u.sensors, NEEDLE.tips], [u.places, NEEDLE.felt]]) gl.uniform2fv(at, list.flatMap(([x, y]) => [x * W, y * H]));
   gl.uniform1fv(u.curve, now.curve); gl.uniform1fv(u.more, now.more); gl.uniform1fv(u.old, then.curve); gl.uniform1fv(u.oldMore, then.more); gl.uniform1f(u.ghost, s.ghost ? 1 : 0); gl.uniform1f(u.line, food.line);
   gl.uniform1f(u.lightTop, food.light); gl.uniform1f(u.glossTop, food.gloss); gl.uniform3fv(u.warm, food.warm); gl.uniform2fv(u.turns, food.turns); gl.uniform1f(u.closed, smooth(first, first + (to - first) * 0.65, outer)); gl.uniform1f(u.crust, clamp((outer - mix(first, to, 0.4)) / ((to - first) * 1.05))); gl.uniform2f(u.tones, ...food.tones); gl.uniform1f(u.through, smooth(...(food.through ?? [138, 160]), now.curve[NODES - 1])); gl.uniform1f(u.withNeedle, color ? 1 : 0); gl.uniform1f(u.grey, s.grey ? 1 : 0); gl.uniform1f(u.pixel, W / w);
   gl.uniform1f(u.alone, food.alone ? 1 : 0); const felt = shown.tips.map((t, i) => t ?? shown.tips.slice(0, i).findLast((x) => x != null) ?? shown.tips.find((x) => x != null) ?? 70); gl.uniform4fv(u.felt, felt);

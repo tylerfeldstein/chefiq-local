@@ -1,6 +1,7 @@
 """A cook from its first press to its last, on the page, on the phones, in the entities and with the actions."""
 
 import json
+from unittest import mock
 
 from house import DOMAIN, KEY1, KEY2, ONE, TWO, House, main
 
@@ -37,8 +38,8 @@ class Cooking(House):
         self.assertIsNotNone(ready.native_value)
         await self.cook_to(130, first=110, minutes=20)
         alarm, *again = await self.until(lambda: len(self.loud()) > 1 and self.loud())
-        self.assertEqual([m["message"].startswith("It reached 125° ") for m in again], [True], "nobody answered for more than two minutes")
-        self.assertEqual((alarm["title"], alarm["message"], alarm["data"]["url"], alarm["data"]["actions"][0]["action"]), ("Beef roast 126°", "It reached 125°.", "/cook", f"CHEFIQ_OUT_{KEY1}"))
+        self.assertEqual([m["message"].startswith("Take it out. It reached 125° ") for m in again], [True], "nobody answered for more than two minutes")
+        self.assertEqual((alarm["title"], alarm["message"], alarm["data"]["url"], alarm["data"]["actions"][0]["action"]), ("Beef roast 126°", "Take it out. It reached 125°.", "/cook", f"CHEFIQ_OUT_{KEY1}"))
         self.assertEqual((self.happened(), self.state("cook", platform="event").attributes["probe"]), ("reached", 1))
         self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"CHEFIQ_OUT_{KEY1}"})   # the key on the alert
         await self.settle()
@@ -94,6 +95,31 @@ class Cooking(House):
         await self.until(lambda: self.loud("two"))
         self.assertEqual(len([line for line in self.complaints() if "did not go out" in line[2]]), 1)   # said once, though many did not go out
 
+    async def test_a_fire_that_dies_rings(self):
+        """Like the target does, through silence, for something big with a target. The key on the alert ends it."""
+        await self.ready()
+        await self.page.do("start", probe=KEY1, food="brisket", alert=203, phones=[self.key])
+        cook = self.stove.kitchen.cooks[KEY1]
+        for alert, rings in ((203, True), (None, False)):
+            cook.update(alert=alert, chill=[0, 0])
+            before = len(self.loud())
+            with mock.patch.object(self.stove.kitchen, "tick", return_value=[(cook, "cold", "Brisket: losing heat", "Check the heat.")]):
+                self.stove.tick()
+            if rings:
+                [alarm] = await self.until(lambda: self.loud()[before:])
+                self.assertEqual((alarm["title"], [a["action"] for a in alarm["data"]["actions"]]), ("Brisket: losing heat", [f"CHEFIQ_SEEN_{KEY1}"]))
+                self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"CHEFIQ_SEEN_{KEY1}"})
+                await self.settle()
+                self.assertIsNone(cook["chill"])
+        await self.settle()
+        self.assertEqual(len(self.loud()), before)
+        cook["alert"] = 165
+        self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"CHEFIQ_WRAPPED_{KEY1}"})
+        await self.settle()
+        self.assertEqual((cook["alert"], cook["marks"][-1]["kind"]), (203, "wrapped"))
+        self.assertEqual(self.stove.written(1_800_000_000 - 1_800_000_000 % 86400), self.stove.kitchen.clock(1_800_000_000 - 1_800_000_000 % 86400))
+        self.assertEqual(self.complaints(), [])
+
     async def test_a_missing_sensor(self):
         await self.ready()
         await self.say(tips=(None, 90, 91, 92), air=80)
@@ -121,7 +147,7 @@ class Celsius(House):
         self.assertEqual(float(self.state("target", platform="number").state), 52.5)
         await self.cook_to(130, minutes=25)
         [alarm] = await self.until(self.loud)
-        self.assertEqual(alarm["message"], "It reached 52.5°.")
+        self.assertEqual(alarm["message"], "Take it out. It reached 52.5°.")
         self.assertEqual(self.state("middle").attributes["unit_of_measurement"], "°C")
         self.assertLess(float(self.state("middle").state), 56)
 

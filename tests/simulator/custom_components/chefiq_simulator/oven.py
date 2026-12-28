@@ -42,3 +42,32 @@ def cook(radius_cm, oven_f, start_f=40, geometry=1.5, hours=8, h=22, wet=0.35, o
                 say = lambda x: round(x + rng.normal(0, 0.05), 1) * 1.8 + 32
                 rows.append((t, *(say(np.interp(p, r, temp)) for p in places), say(air * 0.55 + skin * 0.45)))
     return np.array(rows)
+
+
+@lru_cache
+def pan(thick_cm, pan_f=400, start_f=42, turn=60, minutes=10, waits=0, out=None, seed=1, step=15, spread=(0, 0.01, 0.03, 0.06)):
+    """The same rows for a slab in a pan: the heat comes from below, and every so many seconds it is turned. The needle lies flat in the middle, its
+    sensors a little higher one after the other. waits: seconds on the counter before it goes in."""
+    rng = np.random.default_rng(seed)
+    n, k, spreads = 31, 0.48, 1.32e-7
+    dx = thick_cm / 100 / (n - 1)
+    dt = min(0.2 * dx * dx / spreads, 1)
+    temp, x = np.full(n, (start_f - 32) / 1.8), np.linspace(0, 1, n)
+    rows, due, seconds = [], 0, waits + minutes * 60
+    for t in np.arange(0, seconds, dt):
+        there = t >= waits and (out is None or t < out)
+        if t >= due:
+            due += step
+            say = lambda v: round(v + rng.normal(0, 0.05), 1) * 1.8 + 32
+            rows.append((t, *(say(np.interp(0.5 + s, x, temp)) for s in spread), say(38 if there else 22)))
+        # Above the boiling point the steam lifts the meat off the pan, and the open side sweats
+        below = (260 if temp[0] < 99 else 90) * ((pan_f - 32) / 1.8 - temp[0]) if there else 8 * (22 - temp[0])
+        above = 10 * (22 - temp[-1]) - 0.009 * max(610.8 * np.exp(17.27 * temp[-1] / (temp[-1] + 237.3)) - 1500, 0)
+        lap = np.empty(n)
+        lap[1:-1] = temp[2:] - 2 * temp[1:-1] + temp[:-2]
+        lap[0] = 2 * (temp[1] - temp[0]) + 2 * dx * below / k
+        lap[-1] = 2 * (temp[-2] - temp[-1]) + 2 * dx * above / k
+        temp = temp + spreads * dt / dx**2 * lap
+        if there and int((t - waits) / turn) != int((t + dt - waits) / turn):
+            temp = temp[::-1].copy()
+    return np.array(rows)

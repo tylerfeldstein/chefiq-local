@@ -6,6 +6,7 @@ import de from "../../custom_components/chefiq_local/frontend/locales/de.js";
 import en from "../../custom_components/chefiq_local/frontend/locales/en.js";
 import { table } from "../../custom_components/chefiq_local/frontend/table.js";
 import * as n from "../../custom_components/chefiq_local/frontend/words.js";
+const plain = (s) => s.replaceAll("\u00a0", " ");   // a range is never broken into two lines
 
 const SERVER = new URL("../../custom_components/chefiq_local/", import.meta.url), PAGE = new URL("frontend/", SERVER);
 const english = { language: "en", number_format: "language", time_format: "language", time_zone: "server" }, german = { ...english, language: "de" }, ZONE = "America/Denver";
@@ -18,8 +19,8 @@ test("English in Fahrenheit", async () => {
   assert.equal(n.span(10), "under 1 min"); assert.equal(n.span(720), "12 min"); assert.equal(n.span(3600), "1 h"); assert.equal(n.span(4210), "1 h 10 min"); assert.equal(n.span(3590), "1 h");
   assert.equal(n.long(3660), "1 hour 1 minute"); assert.equal(n.long(7500), "2 hours 5 minutes"); assert.equal(n.long(20), "less than a minute");
   assert.equal(n.ago(12), "now"); assert.equal(n.ago(50), "1 min ago"); assert.equal(n.ago(725), "12 min ago");
-  assert.equal(n.clock(at(18, 42)), "6:42 PM"); assert.equal(n.between(at(19, 10), at(19, 35)), "7:10 to 7:35 PM"); assert.equal(n.between(at(11, 50), at(12, 10)), "11:50 AM to 12:10 PM"); assert.equal(n.between(at(8, 0), at(8, 0)), "8:00 AM");
-  assert.equal(n.range(124.6, 129.3), "125 to 129°"); assert.equal(n.range(129.8, 130.2), "about 130°");
+  assert.equal(n.clock(at(18, 42)), "6:42 PM"); assert.equal(plain(n.between(at(19, 10), at(19, 35))), "7:10 to 7:35 PM"); assert.equal(plain(n.between(at(11, 50), at(12, 10))), "11:50 AM to 12:10 PM"); assert.equal(plain(n.between(at(8, 0), at(8, 0))), "8:00 AM");
+  assert.equal(plain(n.range(124.6, 129.3)), "125 to 129°"); assert.equal(plain(n.range(129.8, 130.2)), "about 130°");
 });
 
 test("a sentence for each probe", async () => {
@@ -28,7 +29,7 @@ test("a sentence for each probe", async () => {
   assert.equal(n.spoken({ name: "Probe 2", heard: null }, null, null, T), "Probe 2: not heard yet.");
   assert.equal(n.spoken(probe, null, null, T), "Probe 1: 118 degrees, air 325 degrees.");
   assert.equal(n.spoken(probe, base, food, T), "Probe 1, Beef roast: 118 degrees in the middle, target 130°, air 325 degrees.");
-  assert.match(n.spoken(probe, { ...base, forecast: { early: T + 600, late: T + 1800 } }, food, T), /expected .* to .*M, air/);
+  assert.match(plain(n.spoken(probe, { ...base, forecast: { early: T + 600, late: T + 1800 } }, food, T)), /expected .* to .*M, air/);
   assert.match(n.spoken(probe, { ...base, stage: "reached" }, food, T), /take it out/);
   assert.match(n.spoken({ ...probe, quiet: true, heard: T - 240 }, { ...base, stage: "reached" }, food, T), /take it out, not heard for 4 minutes/);
   assert.match(n.spoken(probe, { ...base, stage: "soon" }, food, T), /^Probe 1, Beef roast: Soon, 118 degrees/);
@@ -42,7 +43,7 @@ test("Celsius: a temperature is converted as one, a difference as a difference",
   await n.speak(english, ZONE, "C");
   assert.equal(n.degrees(212), "100°"); assert.equal(n.degrees(32), "0°"); assert.equal(n.degrees(31.5), "0°"); assert.equal(n.degrees(14), "−10°"); assert.equal(n.degrees(130.1, 1), "54.5°");
   assert.equal(n.more(18), "+10°"); assert.equal(n.more(-18), "−10°"); assert.equal(n.more(9, 1), "+5.0°"); assert.equal(n.by(25.2), "14°"); assert.equal(n.pace(18), "+10°"); assert.equal(n.pace(17.5), "+9.7°"); assert.equal(n.pace(null), "–");
-  assert.equal(n.goal(130), "54.4°"); assert.equal(n.goal(129.2), "54°"); assert.equal(n.range(150, 172), "66 to 78°"); assert.equal(n.unit(), "°C"); assert.equal(n.digits(14), "-10.0"); assert.equal(n.digits(null), "");
+  assert.equal(n.goal(130), "54.4°"); assert.equal(n.goal(129.2), "54°"); assert.equal(plain(n.range(150, 172)), "66 to 78°"); assert.equal(n.unit(), "°C"); assert.equal(n.digits(14), "-10.0"); assert.equal(n.digits(null), "");
   for (let c = 15; c <= 100; c++) { const f = n.inside(c); assert.equal(Math.round(f * 10) / 10, f); assert.equal(n.goal(f), `${c}°`, "a whole degree stays one on its way to the server and back"); }
   await n.speak(english, ZONE, "F");
   assert.equal(n.goal(130), "130°"); assert.equal(n.goal(129.2), "129.2°"); assert.equal(n.inside(130), 130); assert.equal(n.pace(9.96), "+10°"); assert.equal(n.pace(9.9), "+9.9°"); assert.equal(n.unit(), "°F");
@@ -50,8 +51,8 @@ test("Celsius: a temperature is converted as one, a difference as a difference",
 
 test("German", async () => {
   await n.speak(german, ZONE, "C");
-  assert.equal(n.degrees(130.1, 1), "54,5°"); assert.equal(n.comma(), true); assert.equal(n.span(4210), "1 Std. 10 Min."); assert.equal(n.ago(725), "vor 12 Min."); assert.equal(n.clock(at(18, 5)), "18:05"); assert.equal(n.hour(at(18)), "18:00"); assert.equal(n.between(at(18, 5), at(19)), "18:05 bis 19:00");
-  assert.equal(n.long(3660), "1 Stunde 1 Minute"); assert.equal(n.food({ id: "beef-roast", name: "Beef roast" }), "Rinderbraten"); assert.equal(n.mark("Rare"), "Blutig"); assert.match(n.day(at(12)), /^Sa\.?, 26\. Dez/); assert.equal(n.language(), "de");
+  assert.equal(n.degrees(130.1, 1), "54,5°"); assert.equal(n.comma(), true); assert.equal(n.span(4210), "1 Std. 10 Min."); assert.equal(n.ago(725), "vor 12 Min."); assert.equal(n.clock(at(18, 5)), "18:05"); assert.equal(n.hour(at(18)), "18:00"); assert.equal(plain(n.between(at(18, 5), at(19))), "18:05 bis 19:00");
+  assert.equal(n.long(3660), "1 Stunde 1 Minute"); assert.equal(n.food({ id: "beef-roast", name: "Beef roast" }).replaceAll("\u00ad", ""), "Rinderbraten"); assert.equal(n.mark("Rare"), "Blutig"); assert.match(plain(n.day(at(12))), /^Sa\.?, 26\. Dez/); assert.equal(n.language(), "de");
   assert.equal(n.spoken({ name: "Probe 1", heard: T - 5, core: 212, tips: [212], air: 392 }, null, null, T), "Probe 1: 100 Grad, Luft 200 Grad.");
 });
 
