@@ -8,9 +8,10 @@ import numpy as np
 
 
 @lru_cache
-def cook(radius_cm, oven_f, start_f=40, geometry=1.5, hours=8, h=22, wet=0.35, off=0.0, door=(), seed=1, step=20, spread=(0, 0.18, 0.42, 0.7), out=None):
+def cook(radius_cm, oven_f, start_f=40, geometry=1.5, hours=8, h=22, wet=0.35, off=0.0, door=(), seed=1, step=20, spread=(0, 0.18, 0.42, 0.7), out=None, boils=1000):
     """Rows of (seconds, tip 1 to 4, air) in °F. geometry: 0 is a slab, 1 a cylinder, 2 a ball. h: how well the air heats. off: how far
-    the point is from the middle. door: (from, to) when the oven is open. out: the second it is taken out."""
+    the point is from the middle. door: (from, to) when the oven is open. out: the second it is taken out.
+    boils: °C, above which nothing in it gets, because it has water in it. Only strong dry heat comes that far."""
     rng = np.random.default_rng(seed)
     n, k, density, capacity = 40, 0.47, 1050, 3400
     radius = radius_cm / 100
@@ -34,7 +35,7 @@ def cook(radius_cm, oven_f, start_f=40, geometry=1.5, hours=8, h=22, wet=0.35, o
         sweat = min(wet * 0.0155 * max(pressure - 1200, 0) * max(0, 1 - t / (hours * 5400)), 0.92 * give * max(air - skin, 0) + 50)
         flow = give * (air - skin) - sweat
         lap[-1] = (2 * temp[-2] + 2 * dr * flow / k - 2 * skin) / dr**2 + geometry / radius * flow / k
-        temp = temp + spreads * dt * lap
+        temp = np.minimum(temp + spreads * dt * lap, boils)
         t += dt
         if t >= due:
             due += step

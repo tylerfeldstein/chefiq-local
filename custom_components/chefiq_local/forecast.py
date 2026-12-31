@@ -32,7 +32,7 @@ NUMBERS = (
     ("biot", np.log(0.15), np.log(25)),      # log of how well the air hands its heat over, against how well the food carries it on
     ("shape", 0, 2),                         # 0 a slab, 1 a cylinder, 2 a ball
     ("wet", np.log(0.005), np.log(1.6)),     # log of how strongly the surface dries
-    ("dry", np.log(1200), np.log(1e5)),      # log of the seconds until it has dried
+    ("dry", np.log(300), np.log(1e5)),       # log of the seconds until it has dried
     ("miss", 0, 0.6),                        # by how much the probe misses the middle
     ("past", -0.3, 0.6),                     # how far its point is beyond the nearest place to the middle
     ("step", np.log(0.03), np.log(1.2)),     # log of the distance between two sensors, as a part of the half thickness
@@ -43,9 +43,11 @@ NUDGE = np.array([0.03, 0.03, 0.04, 0.06, 0.06, 0.01, 0.01, 0.03, 0.8])      # s
 # What is known before anything is measured. Meat carries heat about equally well whatever it is (DIFFUSIVITY, CONDUCTS), and an oven hands its heat
 # over within narrow limits, so with the half thickness R in meters most of the numbers hang together: number = AT_1_M + BY_SIZE * ln(R), give or take OWN
 DIFFUSIVITY, CONDUCTS = 1.32e-7, 0.48     # m²/s, W/m·K
-AT_1_M = np.array((-np.log(DIFFUSIVITY), np.log(20 / 0.75 / CONDUCTS), 3.15, -2.1, 9.0, 0.13, 0.08, np.log(0.0105), 3.0))
+AT_1_M = np.array((-np.log(DIFFUSIVITY), np.log(20 / 0.75 / CONDUCTS), 3.15, -2.1, 8.0, 0.13, 0.08, np.log(0.0105), 3.0))
 BY_SIZE = np.array((2.0, 1.0, 0.664, 0, 0, 0, 0, -1.0, 0))
-OWN = np.array((0.1, 0.4, 0.36, 0.8, 0.8, 0.1, 0.17, 0.3, 10.0))
+OWN = np.array((0.1, 0.4, 0.36, 1.0, 1.0, 0.1, 0.17, 0.3, 10.0))
+COLDER = 200, 350, 22, 10, 40  # the air sensor sits in the cold that comes off the food. Below the first °F that is nothing; from the second on the air is hotter
+                               # than it says by so many °F, give or take so much more, and at most by so many more
 SIZE = 0.064, 0.6              # m, and the spread of its logarithm: how thick food is that nobody said anything about
 SAID = 0.1                     # the same for a thickness that somebody measured
 FLAT = 0.022                   # m. Food with less than that on both sides of its middle takes the needle from the side, so all sensors are about equally deep
@@ -66,6 +68,9 @@ EVEN = 12                      # °F between the sensors: so little says that th
 STEADY = 0.08                  # the part of a long cook over which its air is taken: a smoker swings, and lids are opened
 RATE = 900                     # seconds over which the present rate is measured
 LOOSE = 10, 0.4, 0.45          # for a slow cook: READINGS, SAY, and how wide its range is at least, as a logarithm. From recordings of real ones
+FOLLOWS = 0.25                 # the air sensor lies close to the cold food, so its reading rises by this part of what the surface does
+LATELY = 0.25, 120             # the air that goes on is that of the last part of the cook, or of so many seconds: early on it still climbs
+BOILS = 212.0                  # °F. No part of food with water in it gets hotter
 SAY = 0.15                     # the rate decides half when what is left is this part of the time in
 REST = 3 * 3600                # the rest is looked at for so long
 ROOM = 72                      # °F, the air it rests in
@@ -84,8 +89,9 @@ def _curve(at, x, y, reach):
     return np.where(d > 1e-6 * s0 * s2, (s2 * y0 - s1 * y1) / np.maximum(d, 1e-12), y0 / s0)
 
 
-def _run(p, start, times, air, age):
-    """The equation for many sets of numbers at once (Crank-Nicolson, a little more implicit). The answer: (moments, sets, nodes)."""
+def _run(p, start, times, air, age, follows=0.0):
+    """The equation for many sets of numbers at once (Crank-Nicolson, a little more implicit). The answer: (moments, sets, nodes).
+    follows: by which part of what the surface gets warmer from here on the air sensor says more."""
     tau, biot, shape, wet, dry = np.exp(p[:, 0]), np.exp(p[:, 1]), p[:, 2:3], np.exp(p[:, 3]), np.exp(p[:, 4])
     left, middle, right = (np.zeros((len(p), NODES)) for _ in range(3))
     left[:, 1:-1], right[:, 1:-1] = (1 - shape * D / 2 / R[1:-1]) / D**2, (1 + shape * D / 2 / R[1:-1]) / D**2
@@ -95,14 +101,15 @@ def _run(p, start, times, air, age):
     face = (2 / D + p[:, 2]) * biot
     out = np.empty((len(times), len(p), NODES))
     out[0] = t = start
+    level = follows * out[0, :, -1]
     for s in range(1, len(times)):
         h = (times[s] - times[s - 1]) / tau
         celsius = np.clip((t[:, -1] - 32) / 1.8, 0, 100)
         steam = 610.8 * np.exp(17.27 * celsius / (celsius + 237.3))
         sweat = 0.0279 * wet * np.exp(-(age + times[s] - times[0]) / dry) * (steam > 1500)
         cost, more = sweat * (steam - 1500), sweat * steam * 17.27 * 237.3 / (celsius + 237.3) ** 2 / 1.8
-        middle[:, -1] = -2 / D**2 - face * (1 + more)
-        gain = face * ((air[..., s] + air[..., s - 1]) / 2 + p[:, 8] - cost + more * t[:, -1])
+        middle[:, -1] = -2 / D**2 - face * (1 - follows + more)
+        gain = face * ((air[..., s] + air[..., s - 1]) / 2 + p[:, 8] - level - cost + more * t[:, -1])
         change = middle * t
         change[:, 1:] += left[:, 1:] * t[:, :-1]
         change[:, :-1] += right[:, :-1] * t[:, 1:]
@@ -116,7 +123,7 @@ def _run(p, start, times, air, age):
             up[:, i], t[:, i] = c[:, i] * m, (rhs[:, i] - a[:, i] * t[:, i - 1]) * m
         for i in range(NODES - 2, -1, -1):
             t[:, i] -= up[:, i] * t[:, i + 1]
-        out[s] = t
+        out[s] = t = np.minimum(t, BOILS)
     return out
 
 
@@ -154,15 +161,20 @@ def _calm(r):
 
 class _Usual:
     """What is likely before anything was measured, for food of a thickness in meters. spread: of its logarithm."""
-    def __init__(self, thick, spread, pan):
+    def __init__(self, thick, spread, pan, air):
+        """air: what the air sensor said lately, in °F."""
         size, own, base = np.log(thick / 2), OWN.copy(), AT_1_M.copy()
         by = BY_SIZE.copy()
         self.low, self.high = LOW.copy(), HIGH.copy()
         if thick / 2 < FLAT:
             base[7], by[7], own[7] = np.log(0.12), 0, 0.6
+        none, all_of_it, by_much, or_so, at_most = COLDER
+        part = min(max((air - none) / (all_of_it - none), 0), 1)
+        base[8], own[8], self.high[8] = base[8] + by_much * part, own[8] + or_so * part, 40 + at_most * part
         if pan:
             base[1], own[1] = np.log(250 / CONDUCTS), 0.5
             base[3], own[3], base[8], own[8] = -4.0, 0.6, 0, 45
+            base[4], own[4] = 9.0, 0.8       # only its sides and its top dry
             self.low[8], self.high[8] = -140, 140
         self.mean = np.clip(base + by * size, self.low, self.high)
         spreads = np.diag(own**2) + spread**2 * np.outer(by, by)
@@ -269,7 +281,9 @@ def _fitted(rows, thick, pan, slow):
     rows = np.array(rows, dtype=float)
     rows = rows[np.isfinite(rows[:, 2:]).any(1)]
     size, spread = (2 * SIZE[0], SIZE[1]) if not thick else (thick[0] / 100, thick[1]) if isinstance(thick, tuple) else (thick / 100, SAID)
-    usual = _Usual(size, spread, pan)
+    lately = rows[len(rows) * 3 // 4:, 1] if len(rows) else np.empty(0)
+    lately = lately[np.isfinite(lately)]
+    usual = _Usual(size, spread, pan, float(np.median(lately)) if len(lately) else 0.0)
     # A probe is warm from the hand or its dock, and falls to what the food has. The food begins there
     heart = np.nanmin(rows[:, 2:], 1) if len(rows) else np.empty(0)
     if len(rows) > 6 and (low := heart[: int((heart > heart.min() + 25).argmax()) or len(heart)]).size and low[0] > low.min() + 2:
@@ -327,7 +341,7 @@ class _Now:
     def rest(self, food, since=()):
         """On in the air of a room. Nothing with water in it is hotter than 212° at the start. It counts for the sensor that is the coldest when it comes out."""
         many = 8 if len(since) >= 4 else 1
-        p, food, places = np.repeat(self.p, many, 0), np.repeat(np.minimum(food, 212), many, 0), np.repeat(self.places, many, 0)
+        p, food, places = np.repeat(self.p, many, 0), np.repeat(np.minimum(food, BOILS), many, 0), np.repeat(self.places, many, 0)
         if self.pan:                     # only one side lies on the pan, and nobody knows for how long the other one has been cooling
             food = food[:, :1] + (food - food[:, :1]) * self.rng.uniform(0.35, 1, (len(p), 1))
         still = p.copy()
@@ -371,15 +385,15 @@ class _Now:
 
 def _until(rows, used, core, air, inside, p, rng, food, places, target, rest, pan, slow):
     now, age, t = rows[-1, 0], rows[-1, 0] - rows[0, 0], used[:, 0]
-    # On from here, with the air as it was over the last quarter of an hour, give or take
+    # On from here, with the air as it was over the last part of the cook, a quarter of an hour at most, give or take
     pace = float(np.exp(np.median(p[:, 0])))
     over = min(RATE, max(90, 0.15 * pace))
     ahead = np.concatenate([[0], np.cumsum(np.minimum(min(45, 0.02 * pace) * 1.03 ** np.arange(230), 420))])
     ahead = ahead[ahead <= LONGEST]
-    usual = PAN if pan else np.nanmedian(used[t >= now - max(min(age, RATE), age * STEADY), 1])
+    usual = PAN if pan else np.nanmedian(used[t >= now - max(min(RATE, max(LATELY[1], age * LATELY[0])), age * STEADY), 1])
     drift = 1 + 0.05 * rng.normal(size=(len(p), 1)) * (1 - np.exp(-ahead / 1200))
     coming = (usual + (air[-1] - usual) * np.exp(-ahead / 300)) * drift
-    states = _run(p, food, ahead, coming, now - rows[0, 0])
+    states = _run(p, food, ahead, coming, now - rows[0, 0], 0.0 if pan else FOLLOWS)
     after = _read(states, places)[:, :, inside].min(2)
     after += (core[-1] - after[0]) * np.exp(-ahead / 2400)[:, None]
     there = after >= target

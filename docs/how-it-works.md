@@ -48,7 +48,8 @@ $$\left.\frac{\partial T}{\partial r}\right|_{r=1} = B\left(T_{air} - T - w\,e^{
 
 The first line is how heat travels inside. The second is what the surface gets from the air, less what drying costs it, where
 $p$ is the pressure of steam in pascal. A wet surface stays cool like sweating skin, and that's why a brisket stands still for
-hours at 150 °F while the smoker is much hotter.
+hours at 150 °F while the smoker is much hotter. In the fast air of an air fryer the surface dries soon, so the food gets hot much
+faster. Nothing with water in it gets above 212 °F.
 
 Nine numbers in this are unknown, because nobody knows your roast:
 
@@ -71,8 +72,11 @@ carries heat about equally well whatever it is (1.32 · 10⁻⁷ m²/s, 0.48 W/m
 (around 20 W/m²·K). So $\tau$, $B$ and the distance between the sensors all follow from the thickness, and the thickness begins with
 what's common for the food you chose, or with what you said. The readings then correct all of it.
 
+The air sensor lies in the cold that comes off the food, so in a hot oven it says less than the oven is set to, and it says more
+as the surface gets warmer. The equation expects both.
+
 Many sets of numbers fit about equally well. 48 of them are run into the future, with the air as it was lately. The middle one of
-their answers is the time you see. How far they are apart tells how sure it is, and that's the range.
+their answers is the time you see. Early in a cook the air still climbs, so only its last minutes count for what comes. How far they are apart tells how sure it is, and that's the range.
 
 Towards the end this is mixed with the rate at which the middle is rising now, because then the present says more than any
 theory. In brisket and pork shoulder the present counts for more throughout, only the last hours are compared, and the range is
@@ -90,29 +94,30 @@ one side was on the pan last, and that counts too.
 Nobody can promise a time for a piece of meat. Two studies that roasted the same cut in the same way measured a rise that
 differs by 8 °F (Boyle 1968 and Funk 1965, strip loin). So the honest answer is a range that gets narrower as readings come in.
 
-I check it with a simulated kitchen: 90 cooks from thin steaks to a smoked shoulder, with ovens that swing, wet surfaces, probes that
-miss the middle, and readings that get lost. It's another and finer model than the forecast uses. The kitchen itself is
+I check it with a simulated kitchen: 226 cooks of every food in the list, on low heat, in ovens and in air fryers, with surfaces that dry
+out sooner or later, an air sensor that lags behind, and probes that miss the middle. It's another and finer model than the forecast uses. The kitchen itself is
 checked against published measurements, with a likely size where the source names none. For example:
 
-| Roast, and when it came out | Rise that was measured | Rise in the simulated kitchen |
+| Roast, and when it came out | Rise that was measured | Rise in the simulated kitchen: the middle one, and 8 of 10 |
 |---|---|---|
-| Strip loin, 300 °F oven, at 129 °F | 11 °F, top after 22 min (Boyle) | 10 to 12.5 °F, 20 to 23 min |
-| Strip loin | 18 °F (Funk) | 12 to 15 °F |
-| Rib roast at 124 °F | 18 °F, 40 to 45 min | 17 to 20 °F, 46 to 51 min |
-| Turkey breast at 165 °F | 11 °F | 10 to 11 °F |
-| Pork loin, 425 °F oven | 15.5 °F | 16.6 to 19 °F |
+| Strip loin, 300 °F oven, at 129 °F | 11 °F (Boyle), 18 °F (Funk) | 9 °F, 3 to 17 |
+| Rib roast at 124 °F | 18 °F | 25 °F, 11 to 33 |
+| Turkey breast at 165 °F | 11 °F | 8 °F, 3 to 16 |
+| Pork loin, 425 °F oven | 15.5 °F | 19 °F, 7 to 27 |
 
 This is what the forecast gets wrong there, as the median, in parts of the whole time or in degrees:
 
-| What | How far off |
-|---|---|
-| The time, when half of the cook is over | 4 % of the cook: 3 min of 75 |
-| The time, when 70 % is over | 2 % |
-| The time, when 90 % is over | 1 % |
-| The rise in the rest, said before it comes out | 1.5 °F |
-| The same, 5, 10 and 20 minutes into the rest | 1.0, 0.6 and 0.2 °F |
+| What | Low heat | Oven | Air fryer |
+|---|---|---|---|
+| The time, when a quarter of the cook is over | 14 % of the cook | 10 % | 18 % |
+| The time, when half is over | 6 % | 4 % | 5 % |
+| The time, when 70 % is over | 2 % | 1 % | 2 % |
+| The time, when 90 % is over | 0.5 % | 0.5 % | 0.3 % |
+| The rise in the rest, said when 90 % is over | 0.3 °F | 1.5 °F | 3.4 °F |
 
-The true time was in the range 97 times out of 100 at half of the cook, and the true rise 96 times out of 100. In a pan
+In an air fryer the food rises by 16 °F there, as the median, and thick pieces by more than 25 °F. The forecast says too little of that
+rather than too much. The true time was in the range 98 times out of 100 at half of the cook. The true rise was in its range, shortly
+before the end, 97 times out of 100 on low heat, 96 in an oven, and 57 in an air fryer. In a pan
 the time is off by 4 % at half, for those cooks where it can be said that early, and by 2 % later. There the rise is
 in the range about 7 times out of 10 once it rests.
 
@@ -144,7 +149,7 @@ The page is made for people with greasy hands, so it notices what it can:
   so that one wrong one doesn't ring.
 - If nobody pressed **It is out**, the page looks at the air. When it has been much cooler than before for three minutes, which
   is longer than a look into the oven, and the middle was close to its target, the moment is marked with a sentence that says
-  so. You can take it back.
+  so. What counts is when the air began to fall, not when it was noticed. You can take it back.
 - A probe that was pulled out shows in the middle, which then falls by 8 °F within three minutes. Food can't cool that fast.
 - Without a target, food that was cooked and has been in cool air for nine minutes is resting since it left the heat. If it gets
   hot around it again, the cook goes on.

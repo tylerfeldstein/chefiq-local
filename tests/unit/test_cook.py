@@ -123,6 +123,14 @@ class Cooks(unittest.TestCase):
         self.assertAlmostEqual(cook["began"] - T0, 1300, delta=200)
         self.assertGreater(len(k.trail("one")), 100)
 
+    def test_out_is_the_moment_when_it_left_the_heat(self):
+        """The air tells it minutes later, and until then the middle has gone on rising."""
+        end = done(roast(hours=3))
+        rows = roast(hours=3, out=end + 60)
+        cook, _ = follow(self.kitchen(), rows)
+        self.assertAlmostEqual(cook["out"] - T0, end + 60, delta=45)
+        self.assertAlmostEqual(cook["pulled"], min(rows[rows[:, 0] <= end + 60][-1][1:5]), delta=1)
+
     def test_a_look_into_the_oven_is_not_taken_for_the_end(self):
         cook, said = follow(self.kitchen(), roast(hours=1.2, door=((3000, 3120),)))
         self.assertEqual((cook["out"], said), (None, []))
@@ -649,6 +657,24 @@ class Carryover(unittest.TestCase):
                 self.assertTrue(low <= true <= high, (low, true, high))
                 self.assertAlmostEqual(likely, true, delta=4)
                 self.assertAlmostEqual(after / 60, (max(rows, key=lambda r: r[2])[0] - out) / 60, delta=15)
+
+
+    def test_an_air_fryer(self):
+        """Fast hot air dries the surface soon. Then the food is done earlier and rises much further than in an oven."""
+        for radius in (2.4, 3):
+            with self.subTest(radius=radius):
+                more = dict(geometry=0.8, h=50, boils=101)
+                whole = oven.cook(radius, 400, hours=2, **more)
+                end = done(whole, 135)
+                rows = [[r[0], r[5], *r[1:5]] for r in oven.cook(radius, 400, hours=end / 3600 + 0.7, out=end, **more).tolist()]
+                before = [r for r in rows if r[0] <= end]
+                true = max(min(r[2:6]) for r in rows) - min(before[-1][2:6])
+                some = [r for r in rows if r[0] <= end * 0.35]
+                (early, likely, late), *_ = forecast.forecast(some, 135)
+                self.assertLess(abs(likely - (end - some[-1][0])) / end, 0.15)
+                low, _, high, _ = forecast.carryover(before)
+                self.assertGreater(true, 12)
+                self.assertTrue(low - 1 <= true <= high + 1, (low, true, high))
 
 
 class Limit(unittest.TestCase):

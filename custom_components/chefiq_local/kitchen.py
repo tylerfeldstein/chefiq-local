@@ -46,6 +46,7 @@ MOST = 30              # °F that it comes out below what is wanted after restin
 KEEPS = 145            # °F. Something big that rests for hours is still well above 140, below which it should not be kept
 OVEN = 120             # °F. Air this hot, for BEGINS seconds and around something that stays cooler, starts a cook by itself
 BEGINS = 90
+ROOM = 72              # °F, the air outside the heat
 BARELY = 20            # °F. A needle without food warms by more than that while it is waited for
 PAN = 150, 12, 100     # seconds, °F and °F: in a pan the air stays cool. There the outer sensor has to rise so long, by so much, to so much
 AGAIN = 170, 200       # °F. The air around something that came out has to get that hot to count as back in the heat: when it was noticed that it is out, and when somebody said so
@@ -793,13 +794,24 @@ class Kitchen:
         cook["cool"] = (cook["cool"] or newest) if cool else None
         if cook["cool"] and newest - cook["cool"] >= OPEN:
             if alert is not None and core >= alert - 8 and "stay" not in cook["told"]:
-                self.out(cook["probe"], now, by_itself=True)
+                self._left(cook, probe)
             elif newest - cook["cool"] >= OPEN * 3 and air < 120 and alert is None and not slow and core >= COOKED and "stay" not in cook["told"]:   # it rests since it left the heat
-                since, then = cook["cool"], next((self.core(cook, r) for r in probe.after(cook["cool"])), None)
-                self.out(cook["probe"], since, by_itself=True)
-                cook["pulled"] = then or cook["pulled"]
+                self._left(cook, probe)
             elif newest - cook["cool"] >= OPEN * 3 and air < 120:
                 chilled(f"{name}: the heat is gone", f"The air around it fell to {degrees(air)}, and it is at {degrees(core)}.")
+
+    def _left(self, cook, probe):
+        """It is out, and only the air told, minutes later. It left the heat with the last reading before the air began to fall."""
+        rows = [r for r in probe.after(max(cook["cool"] - 600, cook["began"])) if r[1] is not None and self.core(cook, r) is not None]
+        before = [r for r in rows if r[0] <= cook["cool"]]
+        if not before:   # no reading with both, so nobody knows it better
+            self.out(cook["probe"], cook["cool"], by_itself=True)
+            return
+        high = max(r[1] for r in before)
+        row = next(r for r in reversed(before) if r[1] >= high - 0.1 * (high - ROOM))
+        after = [self.core(cook, r) for r in rows if r[0] >= row[0]]
+        self.out(cook["probe"], row[0], by_itself=True)
+        cook["pulled"], cook["peak"] = after[0], max(after)
 
     # ---- what the page shows ----
 
