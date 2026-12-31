@@ -63,6 +63,21 @@ class Cooking(House):
         await self.until(lambda: self.messages[-1][1]["message"] == "clear_notification")
         self.assertEqual(self.complaints(), [])
 
+    async def test_what_the_oven_is_set_to(self):
+        page = (await self.ready()) or self.page
+        await page.do("start", probe=KEY1, food="pork-loin", alert=140, method="oven", heat=400)
+        cook = self.stove.kitchen.cooks[KEY1]
+        self.assertEqual(cook["methods"], [[0, "oven", 400]])
+        await self.cook_to(100, minutes=30)
+        self.stove.rest_until = 0
+        self.stove.tick()
+        await self.until(lambda: cook["forecast"])
+        await page.do("change", probe=KEY1, method=None)
+        self.assertEqual(cook["methods"], [])
+        self.assertFalse((await page.ask("change", probe=KEY1, method="volcano"))[0])
+        for wrong in (90, 800, "hot"):
+            self.assertFalse((await page.ask("change", probe=KEY1, heat=wrong))[0])
+
     async def test_the_actions(self):
         await self.ready()
         began = await self.do("start", probe=1, food="turkey", target=165)

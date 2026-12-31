@@ -28,6 +28,7 @@ const PICTURES = [
   ["cook/target", `/cook?at=60&oven=225&past=1`, TALL(1160), `await press("css:.dock [data-do=target]");`, SHEET],
   ["cook/auto", `/cook?at=20&oven=300&cook=0&auto=on`, PHONE],
   ["cook/thick", `/cook?at=8&oven=400&food=steak`, TALL(1460), `await press("css:.dock [data-do=target]"); await wait(400); await press("css:[data-do=thick][data-id='1']");`, SHEET],
+  ["cook/method", `/cook?at=20&oven=300&food=pork-loin`, TALL(1000), `await press("css:[data-do=method]"); await wait(700); await press("css:[data-do=way][data-id=air-fryer]");`, SHEET],
   ["cook/note", `/cook?at=100&${ROAST}&marks=1`, PHONE, `await press("Note");`],
   ["cook/undo", `/cook?at=127&${ROAST}`, PHONE, `await press("It is out"); await wait(500);`],
   ["cook/finished", `/cook?at=125&${ROAST}&out=40`, TALL(900), `await press("Finish"); await until("Just right"); await wait(5200);`],

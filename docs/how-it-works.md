@@ -73,7 +73,9 @@ carries heat about equally well whatever it is (1.32 · 10⁻⁷ m²/s, 0.48 W/m
 what's common for the food you chose, or with what you said. The readings then correct all of it.
 
 The air sensor lies in the cold that comes off the food, so in a hot oven it says less than the oven is set to, and it says more
-as the surface gets warmer. The equation expects both.
+as the surface gets warmer. The equation expects both. If you say what the oven is set to, that number takes the place of the reading.
+It may be up to about 20 °F off without a second thought, and by more if the food says so. An open door still counts, because the
+reading falls then.
 
 Many sets of numbers fit about equally well. 48 of them are run into the future, with the air as it was lately. The middle one of
 their answers is the time you see. Early in a cook the air still climbs, so only its last minutes count for what comes. How far they are apart tells how sure it is, and that's the range.
@@ -87,7 +89,8 @@ computer is asked less often.
 
 The air says nothing about a pan. So the page also tries another explanation, in which the food is heated by something as hot as
 a pan, and how hot is one more thing to find. Whichever of the two explains the readings clearly better is taken. In the rest only
-one side was on the pan last, and that counts too.
+one side was on the pan last, and that counts too. If you say that it is in a pan, or in an oven, only that
+one is tried. On a grill both are.
 
 ### How far off it is
 
@@ -120,6 +123,11 @@ rather than too much. The true time was in the range 98 times out of 100 at half
 before the end, 97 times out of 100 on low heat, 96 in an oven, and 57 in an air fryer. In a pan
 the time is off by 4 % at half, for those cooks where it can be said that early, and by 2 % later. There the rise is
 in the range about 7 times out of 10 once it rests.
+
+If you say what the oven is set to, the rise in an air fryer is off by 2.0 °F in place of 3.4 °F shortly before the end, and it's in
+its range 93 times out of 100 in place of 59. The time at a quarter of the cook is off by 10 % there in place of 19 %. In an oven the
+rise is off by 0.9 °F in place of 1.4 °F, and on low heat nothing changes. With a number that is 50 °F too high or too low, the rise in
+an air fryer is still off by only 2.0 °F. These numbers come from 194 other simulated cooks.
 
 Real cooks are harder. Recordings that other people have published, mostly of long smokes with a single sensor, show errors of
 about 10 % of the time at half and at 70 % of the cook, and more before that, and in one of six moments no time could be named. Smokers go up and down, lids are opened and meat is wrapped,

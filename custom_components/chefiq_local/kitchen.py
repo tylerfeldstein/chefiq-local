@@ -11,7 +11,7 @@ phones are in the unit of the house.
 from bisect import bisect_left
 from copy import deepcopy
 
-from .foods import FOODS
+from .foods import FOODS, METHODS
 
 EVERY = 15             # seconds between two readings that are kept
 KEEP = 36 * 3600       # how long they are kept
@@ -46,6 +46,7 @@ MOST = 30              # °F that it comes out below what is wanted after restin
 KEEPS = 145            # °F. Something big that rests for hours is still well above 140, below which it should not be kept
 OVEN = 120             # °F. Air this hot, for BEGINS seconds and around something that stays cooler, starts a cook by itself
 BEGINS = 90
+SLIP = 120             # seconds in which another heat of the oven corrects the one before
 ROOM = 72              # °F, the air outside the heat
 BARELY = 20            # °F. A needle without food warms by more than that while it is waited for
 PAN = 150, 12, 100     # seconds, °F and °F: in a pan the air stays cool. There the outer sensor has to rise so long, by so much, to so much
@@ -62,8 +63,9 @@ class Refused(ValueError):
         self.code = code
 
 
-# What a cook knows besides its product, its alert and its phones
-BLANK = {"plate": None, "thick": None, "rise": None, "usual": None, "low": None, "still": None, "crest": None, "seen": True, "stage": "cooking", "out": None, "pulled": None, "peak": None, "spot": None, "middle": None, "outside": [], "told": [], "forecast": None, "asked": 0, "above": 0, "cool": None, "bare": None,
+# What a cook knows besides its product, its alert and its phones. methods: [[from when on, how it is cooked, °F or None], ...] if somebody said so, 0 for from the
+# beginning. set: when that was said first
+BLANK = {"plate": None, "thick": None, "methods": [], "set": 0, "rise": None, "usual": None, "low": None, "still": None, "crest": None, "seen": True, "stage": "cooking", "out": None, "pulled": None, "peak": None, "spot": None, "middle": None, "outside": [], "told": [], "forecast": None, "asked": 0, "above": 0, "cool": None, "bare": None,
        "rang": None, "rings": 0, "chill": None, "marks": [], "rest": None, "said": [], "by_itself": False, "auto": False, "waits": False}
 
 
@@ -306,13 +308,14 @@ class Kitchen:
 
     # ---- what somebody pressed ----
 
-    def start(self, probe, food, alert, phones, by, now, plate=None, thick=None):
+    def start(self, probe, food, alert, phones, by, now, plate=None, thick=None, method=None, heat=None):
         if probe not in self.probes:
             raise Refused("no_probe", "There is no such thermometer")
         cook = self.cooks.get(probe)
         if cook and cook["auto"]:   # it has started by itself, and now somebody says what it is
             self._set(cook, food, alert, phones, plate, thick)
             cook.update(by=by, auto=False, asked=0)
+            self.set_method(cook, method, heat, now)
             self.usual = cook["phones"]
             return cook
         if cook:
@@ -320,12 +323,13 @@ class Kitchen:
         began = self.probes[probe].began() or self.probes[probe].goes_in()
         cook = deepcopy(BLANK) | {"id": f"{probe}-{int(now)}", "probe": probe, "by": by, "entered": now, "began": began or now, "waits": not began, "seen": self.probes[probe].seen()}
         self._set(cook, food, alert, phones, plate, thick)
+        self.set_method(cook, method, heat, now)
         self.usual = cook["phones"]
         self.cooks[probe] = cook
         return cook
 
-    def change(self, probe, **new):
-        """food, alert, plate, phones or thick; what is not named stays. alert None takes the target away, and an alert that is named takes the place of
+    def change(self, probe, now=0, **new):
+        """food, alert, plate, phones, thick, method or heat; what is not named stays. alert None takes the target away, and an alert that is named takes the place of
         a plate. So does another food that is never that warm, or always warmer: 125° are no target for a chicken."""
         cook = self.on(probe)
         thick = cook["thick"]
@@ -338,6 +342,10 @@ class Kitchen:
             cook["rise"] = None
         self._set(cook, food, new.get("alert", before if fits else None), new.get("phones", cook["phones"]), plate, new.get("thick", cook["thick"]))
         cook["auto"] = False
+        if "method" in new or "heat" in new:
+            old = self.method(cook)
+            method = new.get("method", old["method"])
+            self.set_method(cook, method, new.get("heat", old["heat"] if method == old["method"] else None), now)
         if "phones" in new:
             self.usual = cook["phones"]
         if cook["thick"] != thick:
@@ -347,6 +355,30 @@ class Kitchen:
             if not cook["out"]:
                 cook["stage"] = "cooking"
         return cook
+
+    def set_method(self, cook, method, heat, now):
+        """How it is cooked, and how hot the air is there if somebody knows. The first time it counts from the beginning, later from now on, because
+        then somebody has turned it or moved the food. What is corrected within two minutes was a slip. None takes all of it away."""
+        known, new = cook["methods"], [method, heat if METHODS.get(method) else None]
+        if new == (known[-1][1:] if known else [None, None]):
+            return
+        if method is None:
+            cook["methods"] = []
+        elif not known or cook["waits"] or now - max(known[-1][0], cook["set"]) < SLIP:
+            at = known[-1][0] if known else 0
+            back = len(known) > 1 and known[-2][1:] == new   # nothing was turned after all
+            cook["methods"] = [*known[:-1], *([] if back else [[at, *new]])]
+            cook["marks"] = [m | {"text": self.say(heat) if new[1] else ""} if (m["kind"], m["at"]) == ("heat", at) else m for m in cook["marks"] if not back or (m["kind"], m["at"]) != ("heat", at)]
+        else:
+            cook["methods"] = [*known, [round(now), *new]]
+            self.mark(cook["probe"], "heat", now, self.say(heat) if new[1] else "")
+        cook.update(set=cook["set"] if known else now, asked=0)
+
+    @staticmethod
+    def method(cook):
+        """How it is cooked now, for the page and for what is kept."""
+        _, method, heat = cook["methods"][-1] if cook["methods"] else (0, None, None)
+        return {"method": method, "heat": heat}
 
     def on(self, probe):
         if probe not in self.cooks:
@@ -375,7 +407,7 @@ class Kitchen:
         there, self.probes[probe].since = self.cooks.pop(probe, None), since
         if cook:
             if there and there["id"] == cook["id"]:   # an alert that went out in the meantime is not sent again, and a note stays
-                cook.update(told=sorted({*cook["told"], *there["told"]}), marks=[m for m in there["marks"] if m in cook["marks"] or (m["kind"], m["at"]) != ("wrapped", round(last / 1000))])
+                cook.update(told=sorted({*cook["told"], *there["told"]}), marks=[m for m in there["marks"] if m in cook["marks"] or m["kind"] not in ("wrapped", "heat") or m["at"] != round(last / 1000)])
             self.past = [c for c in self.past if c["id"] != cook["id"]]
             self.cooks[probe] = cook
 
@@ -490,7 +522,7 @@ class Kitchen:
         if cook["auto"] and max((m for m in middle if m is not None), default=0) - min((m for m in middle if m is not None), default=0) < BARELY:
             return None   # it started by itself, nobody said what it is, and nothing got warm
         gaps = [[a[0] - round(cook["began"]), b[0] - round(cook["began"])] for a, b in zip(rows, rows[1:]) if b[0] - a[0] > GAP]
-        done = {k: cook[k] for k in ("id", "probe", "food", "by", "began", "out", "alert", "pulled", "plate")}
+        done = {k: cook[k] for k in ("id", "probe", "food", "by", "began", "out", "alert", "pulled", "plate")} | self.method(cook)
         of, cut = self.probes[probe], not cook["bare"] and now - rows[-1][0] > GAP   # cut: it fell silent. What came after the last reading, nobody knows
         done.update(number=of.number, name=of.name, color=of.color,   # they stay with the cook when the probe is renamed or gone
                     ended=rows[-1][0] if cut or cook["bare"] else now, cut=cut, seen=cook["seen"], peak=cook["peak"] or max((m for m in middle if m is not None), default=None), spot=cook["spot"], marks=cook["marks"], rest=cook["rest"], gaps=gaps,
@@ -521,9 +553,12 @@ class Kitchen:
 
     @staticmethod
     def _piece(cook):
-        """What is known about the piece itself: how thick it is, and whether it can be in a pan. None: the readings tell."""
-        food = FOODS[cook["food"]]
-        return {"thick": cook["thick"] or food.get("thick"), "pan": food.get("pan"), "slow": bool(food.get("slow"))}
+        """What is known about the piece itself: how thick it is, how hot the air is, and whether it is in a pan. None: the readings tell, as they do for
+        a grill, where it can lie over the fire like in a pan, and when it went from the one into the other."""
+        food, methods = FOODS[cook["food"]], cook["methods"]
+        ways, heat = {m for _, m, _ in methods}, [[at, hot] for at, _, hot in methods if hot]
+        pan = food.get("pan") if not ways or "else" in ways else True if ways == {"pan"} else None if ways & {"pan", "grill"} else False
+        return {"thick": cook["thick"] or food.get("thick"), "pan": pan, "slow": bool(food.get("slow")), "heat": heat if len(heat) == len(methods) else []}
 
     def answer(self, cook, result, now, last):
         """last: the moment of the last reading that was asked about, from which the answer counts."""
@@ -824,6 +859,7 @@ class Kitchen:
         cooks = {}
         for key, c in self.cooks.items():
             cooks[key] = {k: c[k] for k in ("id", "probe", "food", "by", "began", "entered", "stage", "out", "pulled", "peak", "alert", "plate", "thick", "phones", "forecast")}
+            cooks[key].update(self.method(c))
             cooks[key].update(rise=round(self.rise(c), 1), worked_out=c["rise"] is not None, wraps=self.wraps(c), onward=self.onward(c), spot=c["spot"], outside=c["outside"], bare=c["bare"], marks=c["marks"], rest=c["rest"], said=c["said"], stalled=self.stalled(c, now), still=c["still"], going=self.going(c, now), by_itself=c["by_itself"], seen=c["seen"], auto=c["auto"], waits=c["waits"])
         return {"probes": probes, "cooks": cooks, "time": now}
 
@@ -853,7 +889,7 @@ class Kitchen:
             if key in self.probes and cook["food"] in FOODS:
                 cooks[key] = deepcopy(BLANK) | cook
                 cooks[key]["phones"] = [p for p in cook["phones"] if p in self.phones]
-                float(cook["began"]), float(cook["entered"]), cook["id"], list(cook["told"])
+                float(cook["began"]), float(cook["entered"]), cook["id"], list(cook["told"]), [(float(at), str(how), hot and float(hot)) for at, how, hot in cooks[key]["methods"]]
         for cook in data["past"]:
             if cook["food"] in FOODS:
                 float(cook["began"]), float(cook["ended"]), cook["id"], len(cook["curve"])
@@ -877,8 +913,10 @@ class Kitchen:
             for row in probe.trail:
                 row[0] = round(row[0] + by)
         for cook in self.cooks.values():
-            for word in ("entered", "began", "out", "asked", "above", "cool", "bare", "rang", "low", "still"):
+            for word in ("entered", "began", "out", "asked", "above", "cool", "bare", "rang", "low", "still", "set"):
                 cook[word] = moved(cook[word])
+            for turn in cook["methods"]:
+                turn[0] = moved(turn[0])
             if cook["chill"]:
                 cook["chill"][0] = moved(cook["chill"][0])
             if cook["crest"]:

@@ -72,6 +72,20 @@ test("it is a steak after all, with a target, and the other one sees it at once"
   await computer.press({ text: "Undo" }, { seconds: 2 }).then(() => assert.fail("only who pressed can take it back"), () => {});
 });
 
+test("somebody says how it is cooked, and the other one sees it", async () => {
+  await computer.see("How are you cooking it?");
+  await phone.press(key("method")); await wait(1);
+  await phone.press({ selector: '[data-do="way"][data-id="oven"]' });
+  await phone.press({ selector: '[data-do="warmer"][data-id="5"]' });
+  await picture(phone, "page-method");
+  await phone.press(key("say"));
+  await until(() => told.cook(KEY1)?.method === "oven", 5, "how it is cooked");
+  assert.equal(told.cook(KEY1).heat, 355);
+  await computer.see("Oven, 355°");
+  await phone.press(key("method")); await wait(1); await phone.press({ selector: '[data-do="way"][data-id="pan"]' }); await phone.press(key("say"));
+  await until(() => told.cook(KEY1)?.method === "pan" && told.cook(KEY1).heat === null, 5, "the pan");
+});
+
 test("the target is reached, it is taken out, rests, and is finished", async () => {
   let into = 240;   // as long as the quick cook was in the heat above
   for (; into < 3840 && told.cook(KEY1).stage !== "reached"; into += 120) await simulate("pass", { seconds: 120 });

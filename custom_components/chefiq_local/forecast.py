@@ -70,6 +70,8 @@ RATE = 900                     # seconds over which the present rate is measured
 LOOSE = 10, 0.4, 0.45          # for a slow cook: READINGS, SAY, and how wide its range is at least, as a logarithm. From recordings of real ones
 FOLLOWS = 0.25                 # the air sensor lies close to the cold food, so its reading rises by this part of what the surface does
 LATELY = 0.25, 120             # the air that goes on is that of the last part of the cook, or of so many seconds: early on it still climbs
+DIAL = 10.0                    # °F that an oven is hotter or colder than it is set to, give or take
+DOOR = 0.75, 900               # the air that falls to this part of what it was in so many seconds before: the door is open
 BOILS = 212.0                  # °F. No part of food with water in it gets hotter
 SAY = 0.15                     # the rate decides half when what is left is this part of the time in
 REST = 3 * 3600                # the rest is looked at for so long
@@ -161,8 +163,8 @@ def _calm(r):
 
 class _Usual:
     """What is likely before anything was measured, for food of a thickness in meters. spread: of its logarithm."""
-    def __init__(self, thick, spread, pan, air):
-        """air: what the air sensor said lately, in °F."""
+    def __init__(self, thick, spread, pan, air, known=False):
+        """air: what the air sensor said lately, in °F. known: that is what the oven is set to."""
         size, own, base = np.log(thick / 2), OWN.copy(), AT_1_M.copy()
         by = BY_SIZE.copy()
         self.low, self.high = LOW.copy(), HIGH.copy()
@@ -171,6 +173,8 @@ class _Usual:
         none, all_of_it, by_much, or_so, at_most = COLDER
         part = min(max((air - none) / (all_of_it - none), 0), 1)
         base[8], own[8], self.high[8] = base[8] + by_much * part, own[8] + or_so * part, 40 + at_most * part
+        if known:
+            base[8], own[8], self.low[8], self.high[8] = 0, DIAL, -80, 80
         if pan:
             base[1], own[1] = np.log(250 / CONDUCTS), 0.5
             base[3], own[3], base[8], own[8] = -4.0, 0.6, 0, 45
@@ -246,30 +250,48 @@ def _by_rate(t, core, air, target, over):
     return np.sqrt(line * (around - core[-1]) / rate * np.log((around - core[-1]) / (around - target)))
 
 
-def forecast(rows, target, thick=None, pan=None, slow=False):
+def forecast(rows, target, thick=None, pan=None, slow=False, heat=()):
     """rows: [second, air, tip 1, tip 2, ...], None where nothing was heard. The answer: ((early, likely, late), curve, rest), counted from
     the last reading. Eight times of ten it is done between early and late. The curve has [second, likely, low, high]. rest is what carryover()
-    says if it comes out at the target. thick: in cm, a number that somebody measured, or (usual, spread of its logarithm). slow: it cooks for many hours on low heat. pan: whether it is in one, None if the readings shall tell. The answer is None while there is too little to go on, or if it will not get there at this heat."""
-    now = _now(rows, thick, pan, slow)
+    says if it comes out at the target. thick: in cm, a number that somebody measured, or (usual, spread of its logarithm). slow: it cooks for many hours on low heat. pan: whether it is in one, None if the readings shall tell.
+    heat: [[second, °F], ...], what the oven was set to and from when on, if somebody said so. The answer is None while there is too little to go on, or if it will not get there at this heat."""
+    now = _now(rows, thick, pan, slow, heat)
     if now is None or now.core[-1] >= target:
         return None
     return now.until(target)
 
 
-def carryover(rows, out=None, thick=None, pan=None, slow=False):
+def carryover(rows, out=None, thick=None, pan=None, slow=False, heat=()):
     """How far the middle will rise if it comes out at the last reading: (low, likely, high, seconds until then). None as above. With out, the
     second when it did, the readings since then decide: how the food is losing its heat is measured and no longer assumed."""
     out = rows[-1][0] if out is None else out
-    now = _now([r for r in rows if r[0] <= out], thick, pan, slow)
+    now = _now([r for r in rows if r[0] <= out], thick, pan, slow, heat)
     return now and now.rest(now.food, [r for r in rows if r[0] > out])
 
 
-def _now(rows, thick=None, pan=None, slow=False):
+def _now(rows, thick=None, pan=None, slow=False, heat=()):
     """The food at the last reading, or None while there is too little to go on. pan None: whatever explains the readings better, the air or a pan."""
+    def in_air():
+        around = [[row[0], air, *row[2:]] for row, air in zip(rows, _set_to(rows, heat))] if heat else rows
+        return _fitted(around, thick, False, slow, bool(heat))
     if pan is not None:
-        return _fitted(rows, thick, pan, slow)
-    both = [one for one in (_fitted(rows, thick, False, slow), _fitted(rows, thick, True, slow)) if one]
+        return _fitted(rows, thick, True, slow) if pan else in_air()
+    both = [one for one in (in_air(), _fitted(rows, thick, True, slow)) if one]
     return min(both, key=lambda one: one.cost + one.pan * DOUBT) if both else None
+
+
+def _set_to(rows, heat):
+    """The air around the food: what the oven is set to, because the sensor lies in the cold that comes off the food. Only where it says more, that
+    counts, and where it falls far below what it said in the minutes before, the door is open and the air falls by the same part."""
+    air, before = [], []
+    for second, said, *_ in rows:
+        hot = next((f for since, f in reversed(heat) if since <= second), heat[0][1])
+        if said is not None:
+            before = [b for b in before if second - b[0] <= DOOR[1]] + [(second, said)]
+            most = max(b[1] for b in before)
+            hot = max(hot, said) if said >= ROOM + DOOR[0] * (most - ROOM) else ROOM + (hot - ROOM) * max(0, said - ROOM) / (most - ROOM)
+        air.append(hot)
+    return air
 
 
 def _usually(rows):
@@ -277,13 +299,13 @@ def _usually(rows):
     return np.array([np.median(some) if len(some := column[np.isfinite(column)]) else np.nan for column in rows.T])
 
 
-def _fitted(rows, thick, pan, slow):
+def _fitted(rows, thick, pan, slow, known=False):
     rows = np.array(rows, dtype=float)
     rows = rows[np.isfinite(rows[:, 2:]).any(1)]
     size, spread = (2 * SIZE[0], SIZE[1]) if not thick else (thick[0] / 100, thick[1]) if isinstance(thick, tuple) else (thick / 100, SAID)
     lately = rows[len(rows) * 3 // 4:, 1] if len(rows) else np.empty(0)
     lately = lately[np.isfinite(lately)]
-    usual = _Usual(size, spread, pan, float(np.median(lately)) if len(lately) else 0.0)
+    usual = _Usual(size, spread, pan, float(np.median(lately)) if len(lately) else 0.0, known)
     # A probe is warm from the hand or its dock, and falls to what the food has. The food begins there
     heart = np.nanmin(rows[:, 2:], 1) if len(rows) else np.empty(0)
     if len(rows) > 6 and (low := heart[: int((heart > heart.min() + 25).argmax()) or len(heart)]).size and low[0] > low.min() + 2:
@@ -331,12 +353,12 @@ def _fitted(rows, thick, pan, slow):
     wrong = tips[-1, inside] - _read(food, places)[:, inside]
     bend = (wrong * (x - mean)).sum(1) / (((x - mean) ** 2).sum(1) + 0.05)
     food = food + wrong.mean(1, keepdims=True) + bend[:, None] * (R[None] ** 2 - mean)
-    return _Now(rows, used, core, air, inside, p, rng, food, places, pan, cost, slow)
+    return _Now(rows, used, core, air, inside, p, rng, food, places, pan, cost, slow, known)
 
 
 class _Now:
     def __init__(self, *known):
-        self.rows, self.used, self.core, self.air, self.inside, self.p, self.rng, self.food, self.places, self.pan, self.cost, self.slow = known
+        self.rows, self.used, self.core, self.air, self.inside, self.p, self.rng, self.food, self.places, self.pan, self.cost, self.slow, self.known = known
 
     def rest(self, food, since=()):
         """On in the air of a room. Nothing with water in it is hotter than 212° at the start. It counts for the sensor that is the coldest when it comes out."""
@@ -380,10 +402,10 @@ class _Now:
 
     def until(self, target):
         rows, used, core, air, inside, p, rng, food, places = (self.rows, self.used, self.core, self.air, self.inside, self.p, self.rng, self.food, self.places)
-        return _until(rows, used, core, air, inside, p, rng, food, places, target, self.rest, self.pan, self.slow)
+        return _until(rows, used, core, air, inside, p, rng, food, places, target, self.rest, self.pan, self.slow, self.known)
 
 
-def _until(rows, used, core, air, inside, p, rng, food, places, target, rest, pan, slow):
+def _until(rows, used, core, air, inside, p, rng, food, places, target, rest, pan, slow, known):
     now, age, t = rows[-1, 0], rows[-1, 0] - rows[0, 0], used[:, 0]
     # On from here, with the air as it was over the last part of the cook, a quarter of an hour at most, give or take
     pace = float(np.exp(np.median(p[:, 0])))
@@ -393,7 +415,7 @@ def _until(rows, used, core, air, inside, p, rng, food, places, target, rest, pa
     usual = PAN if pan else np.nanmedian(used[t >= now - max(min(RATE, max(LATELY[1], age * LATELY[0])), age * STEADY), 1])
     drift = 1 + 0.05 * rng.normal(size=(len(p), 1)) * (1 - np.exp(-ahead / 1200))
     coming = (usual + (air[-1] - usual) * np.exp(-ahead / 300)) * drift
-    states = _run(p, food, ahead, coming, now - rows[0, 0], 0.0 if pan else FOLLOWS)
+    states = _run(p, food, ahead, coming, now - rows[0, 0], 0.0 if pan or known else FOLLOWS)
     after = _read(states, places)[:, :, inside].min(2)
     after += (core[-1] - after[0]) * np.exp(-ahead / 2400)[:, None]
     there = after >= target

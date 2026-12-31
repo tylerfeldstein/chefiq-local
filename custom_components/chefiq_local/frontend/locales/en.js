@@ -45,7 +45,14 @@ export default {
   last_out: "Last time: <b>out at {out}</b>.", "last_out.rose": "Last time: <b>out at {out}</b>, rose to {top}.", "last_out.rose.heard": "Last time: <b>out at {out}</b>, rose to {top} or more.",
   "it_was.under": "It was under.", "it_was.right": "It was right.", "it_was.over": "It was over.",
   thick: "How thick is it?", "thick.how": "Optional. Hold the probe beside it: a notch every \u00bd inch.", "thick.how.cm": "Optional, in cm. Hold the probe beside it: a notch every 1.3 cm.", "thick.inch": "inch", "thick.cm": "cm",
+  heat_to: "Heat changed to {heat}",
   who_rings: "Phones that ring", rings_silent: "They ring even when they are silent.", rings_none: "No phone will ring.", no_phones: "No phone is chosen yet, so nothing will ring.", "no_phones.ask": "No phone is chosen yet, so nothing will ring. An administrator can choose phones on this page.", choose_phones: "Choose phones", ring_at: "Ring at {goal}", set_at: "Set {goal}",
+
+  // ---- how it is cooked ----
+  "method.ask": "How are you cooking it?", "method.why": "Optional, for a more exact time", "method.title": "How are you cooking it?", "method.choose": "Choose one above", "method.none": "Leave it open", "method.unknown": "I don't know the temperature", "method.from_now": "Counts from now on. Until now: {was}.",
+  "method.oven": "Oven", "method.air-fryer": "Air fryer", "method.smoker": "Smoker", "method.grill": "Grill", "method.pan": "Pan", "method.else": "Other",
+  "method.oven.at": "Set to", "method.air-fryer.at": "Set to", "method.smoker.at": "Smoker temperature", "method.grill.at": "Under the lid",
+  "method.oven.how": "The probe measures the cooler air right beside the food, so it can't see this number.", "method.air-fryer.how": "The probe measures the cooler air right beside the food. In an air fryer that is far below this number.", "method.smoker.how": "What the smoker or its own thermometer says. Change it here when you change the fire.", "method.grill.how": "What the thermometer in the lid says. Without a lid, choose that you don't know it.", "method.pan.how": "The probe can't feel the pan. The page works out its heat from how fast the food gets warm.", "method.else.how": "A pot, a slow cooker, an open fire: the page works it out from the readings alone, as if you hadn't said anything.",
 
   // ---- nothing in use, and what was cooked before ----
   "empty.title": "Put a probe in the food", "empty.text": "Push the needle in at least to its black band, with its tip in the middle of the thickest part, away from bones. It shows up here by itself.", "none.title": "No thermometer yet", "none.text": "Add the first one, and it shows up here as soon as it is in the food.", "none.ask": "An administrator of this Home Assistant can add one on this page.",

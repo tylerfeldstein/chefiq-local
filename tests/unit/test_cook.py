@@ -677,6 +677,93 @@ class Carryover(unittest.TestCase):
                 self.assertTrue(low - 1 <= true <= high + 1, (low, true, high))
 
 
+class Heat(unittest.TestCase):
+    """How it is cooked, and how hot it is there, if somebody said so."""
+
+    def cook(self, food="pork-loin"):
+        k = new_kitchen()
+        for i in range(12):
+            k.probes["one"].hear(T0 + 20 * i, 300, [40 + i / 4, 41 + i / 4, 45, 60])
+        return k, k.start("one", food, 140, [], "Somebody", T0 + 240)
+
+    def test_it_counts_from_the_beginning_and_a_change_from_then_on(self):
+        for food in foods.FOODS:
+            with self.subTest(food):
+                k, cook = self.cook(food)
+                k.change("one", T0 + 300, method="oven", heat=350)
+                self.assertEqual(cook["methods"], [[0, "oven", 350]])
+                k.change("one", T0 + 360, method="air-fryer", heat=400)   # a slip
+                self.assertEqual((cook["methods"], cook["marks"]), ([[0, "air-fryer", 400]], []))
+                k.change("one", T0 + 1200, heat=300)
+                k.change("one", T0 + 1200, heat=300)
+                self.assertEqual(cook["methods"], [[0, "air-fryer", 400], [T0 + 1200, "air-fryer", 300]])
+                self.assertEqual([(m["kind"], m["text"]) for m in cook["marks"]], [("heat", "300°")])
+                seen = k.view(T0 + 1200)["cooks"]["one"]
+                self.assertEqual((seen["method"], seen["heat"], k._piece(cook)["heat"]), ("air-fryer", 300, [[0, 400], [T0 + 1200, 300]]))
+                k.change("one", T0 + 1230, heat=325)   # the note is corrected with it
+                self.assertEqual((cook["methods"][1:], [m["text"] for m in cook["marks"]]), ([[T0 + 1200, "air-fryer", 325]], ["325°"]))
+                k.change("one", T0 + 1240, heat=400)   # it was not turned after all
+                self.assertEqual((cook["methods"], cook["marks"]), ([[0, "air-fryer", 400]], []))
+                k.change("one", T0 + 1300, alert=145)   # what is not named stays
+                self.assertEqual(k.method(cook), {"method": "air-fryer", "heat": 400})
+                k.change("one", T0 + 1400, method=None)
+                self.assertEqual((cook["methods"], k.view(T0 + 1400)["cooks"]["one"]["method"]), ([], None))
+
+    def test_what_the_forecast_makes_of_it(self):
+        for food, said, pan, heat in (("steak", [], None, []), ("beef-roast", [], False, []), ("steak", [("oven", 400)], False, [[0, 400]]), ("steak", [("oven", None)], False, []), ("steak", [("pan", 300)], True, []),
+                                      ("beef-roast", [("pan", None)], True, []), ("steak", [("grill", 500)], None, [[0, 500]]), ("steak", [("else", 300)], None, []), ("brisket", [("else", None)], False, []),
+                                      ("brisket", [("smoker", 225), ("oven", 275)], False, [[0, 225], [T0 + 2000, 275]]), ("steak", [("oven", 250), ("pan", None)], None, [])):
+            with self.subTest(food=food, said=said):
+                k, cook = self.cook(food)
+                for i, (method, hot) in enumerate(said):
+                    k.change("one", T0 + 300 + 1700 * i, method=method, heat=hot)
+                piece = k._piece(cook)
+                self.assertEqual((piece["pan"], piece["heat"]), (pan, heat))
+
+    def test_a_restart_an_undo_and_the_clock(self):
+        k, cook = self.cook()
+        k.change("one", T0 + 300, method="oven", heat=350)
+        k.press("one", T0 + 900, lambda: k.change("one", T0 + 900, method="pan"))
+        after = new_kitchen()
+        after.load(json.loads(json.dumps(k.dump())), T0 + 900)
+        self.assertEqual(after.cooks["one"]["methods"], [[0, "oven", 350], [T0 + 900, "pan", None]])
+        after.shift(-100)
+        self.assertEqual(after.cooks["one"]["methods"], [[0, "oven", 350], [T0 + 800, "pan", None]])
+        k.undo("one", T0 + 905)
+        self.assertEqual((k.cooks["one"]["methods"], k.cooks["one"]["marks"]), ([[0, "oven", 350]], []))
+        old = k.dump()
+        del old["cooks"]["one"]["methods"], old["cooks"]["one"]["set"]   # from a version without it
+        after.load(json.loads(json.dumps(old)), T0 + 900)
+        self.assertEqual(after.cooks["one"]["methods"], [])
+
+    def test_the_rise_is_closer_with_it(self):
+        """In an air fryer, where the sensor says far less than it is set to. Also when it is 50 degrees off."""
+        more = dict(geometry=0.8, h=50, boils=101)
+        end = done(oven.cook(2.4, 400, hours=2, **more), 135)
+        rows = [[r[0], 0.8 * r[5] + 8, *r[1:5]] for r in oven.cook(2.4, 400, hours=end / 3600 + 0.7, out=end, **more).tolist()]
+        before = [r for r in rows if r[0] <= end]
+        true = max(min(r[2:6]) for r in rows) - min(before[-1][2:6])
+        off = {heat: abs(forecast.carryover(before, pan=False, heat=[[0, heat]] if heat else ())[1] - true) for heat in (None, 350, 400, 450)}
+        self.assertLess(max(off[350], off[400], off[450]), off[None], off)
+
+    def test_a_pan_that_was_named(self):
+        """Early on the readings alone take a pan for a very slow oven now and then, and then the time is off by hours. With the word of the cook it is not."""
+        whole = oven.pan(3.8, minutes=40)
+        end = whole[(whole[:, 1:5].min(1) >= 125).argmax(), 0]
+        rows = [[r[0], r[5], *r[1:5]] for r in whole.tolist() if r[0] <= end * 0.35]
+        off = {pan: abs(forecast.forecast(rows, 125, thick=(3.2, 0.4), pan=pan)[0][1] - (end - rows[-1][0])) / end for pan in (None, True)}
+        self.assertLess(off[True], 0.3)
+        self.assertLess(off[True], off[None])
+
+    def test_an_open_door_and_a_hotter_reading_count(self):
+        rows = [[t, 330 if t < 600 else 150, 60, 60, 60, 60] for t in range(0, 900, 30)]
+        air = forecast._set_to(rows, [[0, 400]])
+        self.assertEqual(air[0], 400)
+        self.assertLess(air[-1], 200)
+        self.assertEqual(forecast._set_to([[0, 480, 60]], [[0, 400]]), [480])
+        self.assertEqual(forecast._set_to([[0, 300, 60], [900, 300, 60], [950, None, 60]], [[0, 350], [800, 425]]), [350, 425, 425])
+
+
 class Limit(unittest.TestCase):
     def test_the_rise_stays_below_boiling(self):
         carry = kitchen.Kitchen._carry((40, 50, 60, 900), 165)

@@ -9,7 +9,7 @@ from homeassistant.core import callback
 
 from . import phones, probes, station
 from .const import DOMAIN, PAGES, SEEKERS
-from .foods import FOODS
+from .foods import FOODS, METHODS
 from .kitchen import MARKS, Refused
 
 
@@ -151,15 +151,17 @@ def _set(stove, **options):
 PROBE, COOK, STATION = {vol.Required("probe"): str}, {vol.Required("cook"): str}, {vol.Required("station"): str}
 FOOD, ALERT, PHONES = vol.In(FOODS), vol.Any(None, vol.All(vol.Coerce(float), vol.Range(60, 212))), [str]
 THICK = vol.Any(None, vol.All(vol.Coerce(float), vol.Range(0.5, 20)))   # cm
+METHOD = vol.Any(None, vol.In(METHODS))
+HEAT = vol.Any(None, vol.All(vol.Coerce(float), vol.Range(140, 700)))   # °F
 NUMBER, NAME, COLOR = vol.All(int, vol.Range(1, 9)), vol.All(str, vol.Length(max=40)), vol.Match(r"^#[0-9a-f]{6}$")
 COMMANDS = (
     _watch(PAGES, "subscribe"),
     websocket_api.require_admin(_watch(SEEKERS, "seek")),
     _command("start", {**PROBE, vol.Required("food"): FOOD, vol.Optional("alert", default=None): ALERT, vol.Optional("plate", default=None): ALERT, vol.Optional("phones", default=[]): PHONES,
-                       vol.Optional("thick", default=None): THICK},
-             _press(lambda k, m, who, now: k.start(m["probe"], m["food"], m["alert"], m["phones"], who, now, m["plate"], m["thick"]))),
-    _command("change", {**PROBE, vol.Optional("food"): FOOD, vol.Optional("alert"): ALERT, vol.Optional("plate"): ALERT, vol.Optional("phones"): PHONES, vol.Optional("thick"): THICK},
-             _press(lambda k, m, who, now: k.change(m["probe"], **{word: m[word] for word in ("food", "alert", "plate", "phones", "thick") if word in m}))),
+                       vol.Optional("thick", default=None): THICK, vol.Optional("method", default=None): METHOD, vol.Optional("heat", default=None): HEAT},
+             _press(lambda k, m, who, now: k.start(m["probe"], m["food"], m["alert"], m["phones"], who, now, m["plate"], m["thick"], m["method"], m["heat"]))),
+    _command("change", {**PROBE, vol.Optional("food"): FOOD, vol.Optional("alert"): ALERT, vol.Optional("plate"): ALERT, vol.Optional("phones"): PHONES, vol.Optional("thick"): THICK, vol.Optional("method"): METHOD, vol.Optional("heat"): HEAT},
+             _press(lambda k, m, who, now: k.change(m["probe"], now, **{word: m[word] for word in ("food", "alert", "plate", "phones", "thick", "method", "heat") if word in m}))),
     _command("out", PROBE, _press(lambda k, m, who, now: k.out(m["probe"], now))),
     _command("back", PROBE, _press(lambda k, m, who, now: k.back(m["probe"]))),
     _command("end", PROBE, _press(lambda k, m, who, now: k.end(m["probe"], now))),

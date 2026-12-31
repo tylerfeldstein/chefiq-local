@@ -31,5 +31,10 @@ FOODS = {
 }
 
 
+# How it is cooked: the lowest and the highest temperature in °F that somebody can say of the air there, and the one that the page suggests. In a pan the
+# air says nothing, and of what is not in the list nobody knows
+METHODS = {"oven": (150, 550, 350), "air-fryer": (150, 450, 400), "smoker": (150, 400, 250), "grill": (200, 700, 400), "pan": None, "else": None}
+
+
 def menu():
     return [{"id": key, **food} for key, food in FOODS.items()]

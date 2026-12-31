@@ -10,7 +10,7 @@ import { AIR, chart, differs, tones } from "./chart.js";
 import { ASPECT, NEEDLE, albedo, free, idle, lined, picture } from "./food.js";
 import { manage } from "./manage.js";
 import { agree, air15, core, dips, edge, hope, middle, oven, rate, restState, sensors, trend, versus, whole } from "./numbers.js";
-import { badge, esc, icon, shape, stageOf } from "./parts.js";
+import { badge, drawn, esc, icon, shape, stageOf } from "./parts.js";
 import { hand, table } from "./table.js";
 import { QUIET, RECENT, ago, ahead, between, by, clock, day, degrees, food, goal, inCelsius, inside, language, mark, more, pace, percent, range, shown, shownBy, signature, span, spans, speak, spoken, t, told, vague } from "./words.js";
 import { styles } from "./styles.js";
@@ -176,7 +176,7 @@ class ChefiqPage extends manage(HTMLElement) {
     root.addEventListener("pointerdown", (e) => { this.held = e.target.closest?.("[data-do]"); for (const el of [this.page, this.screen]) el.toggleAttribute("data-touch", e.pointerType === "touch"); });
     for (const end of ["pointerup", "pointercancel"]) root.addEventListener(end, () => setTimeout(() => { this.held = null; if (this.late) this.draw(); }, 60));
     root.addEventListener("click", (e) => { const key = e.target.closest("[data-do]"); if (key) { if (key.href && !e.ctrlKey && !e.metaKey) e.preventDefault(); this.held = null; this.keyed = e.detail === 0; this.press(key.dataset); } });   // keyed: by keyboard or screen reader
-    root.addEventListener("input", (e) => { if (e.target.type === "range") { if (Date.now() - (this.opened ?? 0) < NEW_MS) return this.draw(e.target.value = Math.round(shown(this.open.at))); this.open.at = inside(Number(e.target.value)); this.draw(); } else if (e.target.type === "color") { this.open.color = e.target.value.toLowerCase(); this.draw(); } });
+    root.addEventListener("input", (e) => { if (e.target.type === "range") { const o = this.open, of = o.is === "method" ? "heat" : "at"; if (Date.now() - (this.opened ?? 0) < NEW_MS) return this.draw(e.target.value = Math.round(shown(o[of] ?? o.guess))); o[of] = inside(Number(e.target.value)); if (of === "heat") o.guess = o.heat; this.draw(); } else if (e.target.type === "color") { this.open.color = e.target.value.toLowerCase(); this.draw(); } });
     root.addEventListener("change", (e) => { if (e.target.name === "note") this.review({ note: e.target.value.trim() }); });
     root.addEventListener("keydown", (e) => { for (const el of [this.page, this.screen]) el.removeAttribute("data-touch"); if (e.key === "Escape" && this.open) this.close(); else if (e.key === "Enter" && e.target.dataset?.enter) this.press({ do: e.target.dataset.enter, id: e.target.dataset.id }); else if (e.key === "Tab" && this.open) this.around(e); });
     this.scroller.addEventListener("scroll", () => { this.busy = Date.now(); this.uncover(); const head = this.wrap.querySelector(".solo > .head"), more = this.wrap.querySelector("[data-k=more]"), past = this.scroller.scrollTop > (head ? head.offsetHeight - 30 : more ? more.offsetTop - this.scroller.offsetTop - 90 : 1e9); if (past !== this.scrolled) { this.scrolled = past; this.draw(); } }, { passive: true });
@@ -249,7 +249,7 @@ class ChefiqPage extends manage(HTMLElement) {
     if (on.length === 2 && this.w >= 700) return `<div class="pair-wide" style="--n:2">${on.map((p) => this.half(p)).join("")}</div>${this.meal(on)}${rest()}`;
     const p = this.chosen(on), c = this.cooks[p.key], says = this.says(p, c);
     return `<div class="duos" style="--n:${this.w < 700 ? 1 : on.length > 4 && this.w >= 1100 ? 3 : 2}">${on.map((x) => this.duo(x)).join("")}</div>${this.meal(on)}<section class="probe chosen" data-k="more" aria-label="${esc(p.name)}"><nav class="which ${on.length > 3 ? "many" : ""}" style="--n:${on.length}" aria-label="${t("which")}">${on.map((x) => this.tab(x, x === p)).join("")}</nav>
-      ${c ? this.scene(p, c) : ""}${says ? `<p class="says">${says}</p>` : ""}${this.facts(p, c)}${this.card(p, c)}</section>${rest()}`;
+      ${c ? this.scene(p, c) : ""}${says ? `<p class="says">${says}</p>` : ""}${this.facts(p, c)}${this.how(p, c)}${this.card(p, c)}</section>${rest()}`;
   }
   // Several dishes for one table: which one is ready first, and how long the others take after it
   meal(on) {
@@ -270,7 +270,7 @@ class ChefiqPage extends manage(HTMLElement) {
 
   solo(p) {
     const c = this.cooks[p.key], asks = this.unsaid(c), stage = this.stage(p, c), strip = this.strip(p, c, true);
-    return `${this.wide ? "" : strip}<section class="probe solo ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)} ${asks ? "asks" : ""} ${this.tall ? "tall" : ""}" data-k="${p.key}" aria-label="${esc(this.spoken(p, c))}">${this.wide ? strip : ""}${this.head(p, c)}${asks ? "" : this.scene(p, c)}${this.facts(p, c)}
+    return `${this.wide ? "" : strip}<section class="probe solo ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)} ${asks ? "asks" : ""} ${this.tall ? "tall" : ""}" data-k="${p.key}" aria-label="${esc(this.spoken(p, c))}">${this.wide ? strip : ""}${this.head(p, c)}${asks ? "" : this.scene(p, c)}${this.facts(p, c)}${this.how(p, c)}
       ${!asks && this.still ? this.keys(p, c) : ""}${!asks ? "" : `<div class="card what" data-k="what"><h2>${t("what")}</h2>${this.dishes(p)}</div>`}${this.card(p, c)}</section>`;
   }
   // The one probe on the page has to come out: then the red goes up to the edge of the screen
@@ -280,7 +280,7 @@ class ChefiqPage extends manage(HTMLElement) {
   stale(p, c) { return (p.docked || this.quiet(p)) && !c?.bare ? "stale" : ""; }
   half(p) {
     const c = this.cooks[p.key], stage = this.stage(p, c);
-    return `<section class="probe ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)}" data-k="${p.key}" aria-label="${esc(this.spoken(p, c))}">${this.strip(p, c, p === this.active[0])}${this.head(p, c, this.active.some((x) => this.says(x, this.cooks[x.key])))}${c ? this.scene(p, c) : ""}${this.facts(p, c)}${c ? this.keys(p, c) : `<div class="keys">${this.asks(p)}</div>`}${this.card(p, c)}</section>`;
+    return `<section class="probe ${stage === "reached" ? "reached" : ""} ${this.stale(p, c)}" data-k="${p.key}" aria-label="${esc(this.spoken(p, c))}">${this.strip(p, c, p === this.active[0])}${this.head(p, c, this.active.some((x) => this.says(x, this.cooks[x.key])))}${c ? this.scene(p, c) : ""}${this.facts(p, c)}${c ? this.keys(p, c) : `<div class="keys">${this.asks(p)}</div>`}${this.how(p, c)}${this.card(p, c)}</section>`;
   }
   asks(p) { return `<button class="key" data-do="is" data-id="${p.key}" data-on="other">${t("quick")}</button><button class="key red" data-do="what" data-id="${p.key}">${t("choose")}</button>`; }
   // One of several on a phone: what has to be seen without scrolling, and its own keys. A tap on it opens the rest below
@@ -527,6 +527,7 @@ class ChefiqPage extends manage(HTMLElement) {
     const frame = (title, inner, foot, kind) => this.frame(title, inner, foot, kind, p ? `${p.name}. ${title}` : title);
     if (o.is === "what" && p) return frame(c ? t("what_on", { probe: p.name }) : t("what"), this.dishes(p, c?.food) + (c ? `<section><button class="key line" data-do="end" data-id="${p.key}" data-on="mistake">${t("stop_cook")}</button></section>` : ""), "", "broad");
     if (o.is === "target" && c) return this.target(p, c, frame);
+    if (o.is === "method" && c) return this.howPanel(p, c, frame);
     if (o.is === "note" && c) return frame(t("note"), `<div class="three">${KINDS.map((k) => `<button class="key" data-do="mark" data-id="${k}">${t(`kind.${k}`)}</button>`).join("")}</div>
       <div class="say"><input type="text" name="noted" data-enter="write" maxlength="60" placeholder="${t("kind.other")}" aria-label="${t("kind.other")}" enterkeyhint="done"><button class="key" data-do="write">${t("save")}</button></div>${this.noted(c, p.key, t("so_far"))}`);
     if (o.is === "forget") return frame(t("forget.title"), `<p class="quiet">${t("forget.text")}</p>`, `<div class="keys" style="--cols:1fr 1fr"><button class="key" data-do="keep">${t("keep")}</button><button class="key red apart" data-do="forget" data-id="${o.id}">${t("delete")}</button></div>`);
@@ -535,7 +536,7 @@ class ChefiqPage extends manage(HTMLElement) {
     if (o.is === "name" && old) return frame(t("what_was"), `<div class="foods">${this.foods.filter((f) => f.id !== "other").map((f) => this.dish(f, `data-do="named" data-id="${old.id}" data-on="${f.id}"`)).join("")}</div>`, "", "broad");
     return this.sheets(o, p, c);
   }
-  noted(c, id, title = t("notes")) { const list = c.marks ?? []; return list.length ? `<h3 class="over-list">${title}</h3><ul class="noted">${list.toReversed().map((m) => `<li data-k="${m.at}"><b>${esc(m.kind === "other" ? m.text || t("note") : t(`kind.${m.kind}`))}</b><span class="quiet">${clock(m.at)}</span>${id ? `<button class="round" data-do="unmark" data-id="${id}" data-on="${m.at}" aria-label="${t("remove")}">${icon("close", 20)}</button>` : ""}</li>`).join("")}</ul>` : ""; }
+  noted(c, id, title = t("notes")) { const list = c.marks ?? []; return list.length ? `<h3 class="over-list">${title}</h3><ul class="noted">${list.toReversed().map((m) => `<li data-k="${m.at}"><b>${esc(m.kind === "other" ? m.text || t("note") : m.kind === "heat" && m.text ? t("heat_to", { heat: m.text }) : t(`kind.${m.kind}`))}</b><span class="quiet">${clock(m.at)}</span>${id ? `<button class="round" data-do="unmark" data-id="${id}" data-on="${m.at}" aria-label="${t("remove")}">${icon("close", 20)}</button>` : ""}</li>`).join("")}</ul>` : ""; }
 
   // A chef thinks of the plate, and the food goes on rising after it came out. So for whatever rests, the plate is what is chosen (o.plate), and the
   // page says when it rings. o.at is in °F, in whole degrees of the unit that is shown
@@ -558,6 +559,23 @@ class ChefiqPage extends manage(HTMLElement) {
     const says = (inch) => (inCelsius() ? (inch * 2.54).toLocaleString(language(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : `${Math.floor(inch) || ""}${{ 0: "", 0.25: "\u00bc", 0.5: "\u00bd", 0.75: "\u00be" }[inch % 1]}`), unit = t(inCelsius() ? "thick.cm" : "thick.inch"), chosen = THICK.find((inch) => Math.abs(inch * 2.54 - (o.thick ?? -9)) < 0.1);
     return `<div class="thick" data-k="thick"><h3>${t("thick")}</h3><p>${t(inCelsius() ? "thick.how.cm" : "thick.how")}</p><div class="needle" role="group" aria-label="${t("thick")}" style="--to:${(chosen ?? 0) / 2};--c:${albedo(f.look, 128)}"><i></i>${THICK.map((inch, i) => { const from = i ? (inch + THICK[i - 1]) / 2 : 0, to = ((THICK[i + 1] ?? inch) + inch) / 2; return `<button data-do="thick" data-id="${inch}" aria-pressed="${inch === chosen}" aria-label="${says(inch)} ${unit}" style="--from:${from / 2};--wide:${(to - from) / 2};--at:${(100 * (inch - from)) / (to - from || 1)}%"><b>${says(inch)}</b></button>`; }).join("")}</div></div>`;
   }
+  // ---- how it is cooked ----
+  // One line below the facts. Until somebody has said it, it asks; nobody has to answer
+  how(p, c) {
+    if (!c || c.out || this.unsaid(c) || (!c.method && this.stage(p, c) === "reached")) return "";
+    const says = c.method ? `${t(`method.${c.method}`)}${c.heat == null ? "" : `, ${goal(c.heat)}`}` : t("method.ask");
+    return `<button class="how-line ${c.method ? "" : "open"}" data-do="method" data-id="${p.key}" data-k="how" aria-label="${esc(c.method ? `${t("method.title")} ${says}` : says)}">${drawn(c.method ?? "oven", 34)}<span><b>${says}</b>${c.method ? "" : `<span>${t("method.why")}</span>`}</span>${icon("right", 20)}</button>`;
+  }
+  howPanel(p, c, frame) {
+    const o = this.open, ways = this.menu.methods ?? {}, span = o.method && ways[o.method], knows = span && o.heat != null, [low, high] = span ? [5 * Math.ceil(shown(span[0]) / 5), 5 * Math.floor(shown(span[1]) / 5)] : [], at = span ? Math.round(shown(o.heat ?? o.guess)) : 0;
+    const same = o.method === c.method && (o.heat ?? null) === (c.heat ?? null), turned = c.method && !same, was = c.method && `${t(`method.${c.method}`)}${c.heat == null ? "" : ` ${goal(c.heat)}`}`;
+    const step = (by, sign, label) => `<button class="key" data-do="warmer" data-id="${by}" aria-label="${label}">${sign}</button>`;
+    return frame(t("method.title"), `<div class="two-sides"><div class="ways" role="group" aria-label="${t("method.title")}">${Object.keys(ways).map((w) => `<button class="way-of" data-do="way" data-id="${w}" aria-pressed="${w === o.method}">${drawn(w, 56)}<b>${t(`method.${w}`)}</b></button>`).join("")}</div>
+      ${!o.method ? `<p class="told">${t("method.why")}</p>` : `<div class="warmth ${knows ? "" : "off"}" data-k="warmth ${span ? 1 : 0}">${!span ? "" : `<div class="at"><span>${t(`method.${o.method}.at`)}</span><output>${knows ? goal(o.heat) : "\u2013"}</output></div>
+        <div class="fine">${step(-5, icon("minus", 28), t("less", { n: 5 }))}<input type="range" min="${low}" max="${high}" step="5" value="${at}" aria-label="${t(`method.${o.method}.at`)}" aria-valuetext="${knows ? t("say.degrees", { n: at }) : t("method.unknown")}" style="--inside:linear-gradient(90deg,#5b2a12,#c8500f 55%,#ffb347)">${step(5, icon("plus", 28), t("more_by", { n: 5 }))}</div>
+        <button class="key line" data-do="unknown" aria-pressed="${!knows}">${knows ? "" : icon("check", 20)}${t("method.unknown")}</button>`}<p class="told">${turned ? `${t("method.from_now", { was: esc(was) })} ` : ""}${t(`method.${o.method}.how`)}</p></div>`}</div>`,
+      `<div class="keys" style="--cols:${c.method ? "2fr 3fr" : "1fr"}">${c.method ? `<button class="key line" data-do="unsay" data-id="${p.key}">${t("method.none")}</button>` : ""}<button class="key red" data-do="say" data-id="${p.key}" ${o.method ? "" : "disabled"}>${!o.method ? t("method.choose") : t("save")}</button></div>`, "broad");
+  }
   // A cook of the past. The photo follows the finger on its curve
   story(c, frame) {
     const f = this.food(c.food), rows = this.old(c), read = this.read[c.id], spot = c.spot ?? middle(rows), at = c.out ?? c.ended, still = rows.findLast((r) => r[0] <= at) ?? rows[0], rest = restState(rows, c), high = rest && rows.find((r) => r[0] >= rest.at && core(r, spot) != null), first = high ?? still, row = read ? read.row : first, base = c.out && (read?.time ?? first[0]) > c.out ? still : null, count = sensors(rows), air = oven(rows, c);
@@ -567,7 +585,7 @@ class ChefiqPage extends manage(HTMLElement) {
     const aim = c.aim, begins = named && c.verdict ? (aim == null ? `<p class="quiet">${t(f.rise != null ? "begins.plate" : "begins.pull", { goal: goal(whole1(this.result(c))) })}</p>` : `<div class="again"><span>${t(f.rise != null ? "next.plate" : "next.pull")}</span><button class="key" data-do="shift" data-id="-1" aria-label="${t("one_less")}">${icon("minus", 24)}</button><b>${goal(aim)}</b><button class="key" data-do="shift" data-id="1" aria-label="${t("one_more_degree")}">${icon("plus", 24)}</button></div>`) : "";
     const asks = `<section data-k="asks"><h3>${t(named ? "how_was_it" : "what_was")}</h3>${named ? this.verdicts(c) + begins : `<button class="key" data-do="name" data-id="${c.id}">${t("name_it")}</button>`}<input type="text" name="note" maxlength="300" value="${esc(c.note)}" placeholder="${t("next_time")}" aria-label="${t("next_time")}" enterkeyhint="done"></section>`;
     return frame(food(f), `${others.length > 1 ? `<div class="dates" role="group" aria-label="${t("before")}">${others.map((x) => `<button class="key" data-do="past" data-id="${x.id}" aria-pressed="${x.id === c.id}">${day(x.began)}${others.some((y) => y !== x && day(y.began) === day(x.began)) ? `<br>${clock(x.began)}` : ""}</button>`).join("")}</div>` : ""}<p class="quiet below-title">${[day(c.began), clock(c.began), esc(c.name), esc(c.by)].filter(Boolean).join(", ")}</p><div class="two-sides"><div>${this.stand({ look: f.look, tips: (row ?? first).slice(2, 6), air: row?.[1] ?? 300, spot, probe: color, ghost: base?.slice(2, 6) ?? null, most: count > 1 ? this.most(rows, read?.time ?? first[0]) : null, grey: !row }, row, spot, base, when, c.id)}
-      <div class="four-facts">${c.out && c.pulled != null ? fact(degrees(c.pulled), t("came_out_at")) : ""}${fact(degrees(c.peak), t(this.highest(c)))}${fact(span(at - c.began), t(c.seen === false ? "measured" : "in_heat"))}${air != null ? fact(degrees(5 * Math.round(air / 5)), t("oven")) : ""}${c.out ? fact(span((c.bare ?? c.ended) - c.out), t("rested")) : ""}</div>${asks}</div>
+      <div class="four-facts">${c.out && c.pulled != null ? fact(degrees(c.pulled), t("came_out_at")) : ""}${fact(degrees(c.peak), t(this.highest(c)))}${fact(span(at - c.began), t(c.seen === false ? "measured" : "in_heat"))}${c.heat != null ? fact(goal(c.heat), t(`method.${c.method}`)) : air != null ? fact(degrees(5 * Math.round(air / 5)), t("oven")) : ""}${c.out ? fact(span((c.bare ?? c.ended) - c.out), t("rested")) : ""}</div>${asks}</div>
       <div><div class="card inner">${this.chips(c, count)}<div class="chart" data-host="chart" data-old="${c.id}" data-id="${c.probe}" data-k="chart ${c.id}"></div>${this.tabs(c.id, c, true)}</div>${this.noted(c)}
       <section class="stack"><button class="key line" data-do="table" data-id="${c.id}">${t("save_table")}</button><button class="key line" data-do="sure" data-id="${c.id}">${t("delete_cook")}</button></section></div></div>`, "", "broad");
   }
@@ -614,7 +632,7 @@ class ChefiqPage extends manage(HTMLElement) {
     const c = this.cooks[id], p = this.probes?.find((x) => x.key === id), o = this.open;
     if (Date.now() - (this.greasy ?? 0) < GREASY_MS && /^(is|out|back|end|set|free|mark|undo|forget|verdict)$/.test(what)) return;
     if (/^(end|back)$/.test(what) && Date.now() - (this.pulled ?? 0) < 1500) return;
-    if (/^(level|nudge|who|mode|thick|set|free|mark)$/.test(what) && Date.now() - (this.opened ?? 0) < NEW_MS) return;   // the second tap of the finger that chose the food
+    if (/^(level|nudge|who|mode|thick|way|warmer|unknown|say|unsay|set|free|mark)$/.test(what) && Date.now() - (this.opened ?? 0) < NEW_MS) return;   // the second tap of the finger that chose the food
     if (what === "out" && Date.now() - (this.shut ?? 0) < 1200) return;   // it lies where the key of the panel was
     const pressed = (text) => (this.active.length > 1 && p ? [`${this.name(p, true)}: ${text}`, { undo: { probe: id }, badge: badge(p) }] : [text, { undo: { probe: id } }]);
     if (what === "drawer") this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
@@ -635,6 +653,14 @@ class ChefiqPage extends manage(HTMLElement) {
     else if (what === "level" || what === "nudge") { const input = this.over.querySelector("input[type=range]"); input.value = what === "level" ? id : Math.round(shown(o.at)) + Number(id); o.at = inside(Number(input.value)); this.draw(); }
     else if (what === "mode") { const plate = id === "plate", rise = Math.min(MOST, this.cooks[o.id].rise ?? this.food(this.cooks[o.id].food).rise); if (o.plate !== plate) { const [low, high] = this.food(this.cooks[o.id].food).span; o.at = Math.max(low, Math.min(high, whole1(o.at + (plate ? rise : -rise)))); o.plate = plate; this.draw(); } }
     else if (what === "thick") { const cm = Number(id) * 2.54; o.thick = o.thick != null && Math.abs(o.thick - cm) < 0.1 ? null : cm; this.draw(); }
+    else if (what === "method") {   // it begins with what was said, or with how this food was cooked the last time
+      const last = this.past.find((x) => x.food === c.food && x.method), said = c.method ? c : last ?? {}; if (c.out) return;
+      this.show({ is: "method", id, badge: badge(p), method: said.method ?? null, heat: said.heat ?? null, guess: said.heat ?? this.guess(said.method) });
+    }
+    else if (what === "way") { const guess = this.cooks[o.id].method === id && this.cooks[o.id].heat != null ? this.cooks[o.id].heat : this.guess(id); if (o.method !== id) Object.assign(o, { method: id, heat: guess, guess }); this.draw(); }
+    else if (what === "warmer") { const [low, high] = this.menu.methods[o.method], v = 5 * Math.round(shown(o.heat ?? o.guess) / 5) + (o.heat == null ? 0 : Number(id)); o.guess = o.heat = Math.max(low, Math.min(high, inside(v))); this.draw(); }
+    else if (what === "unknown") { o.heat = o.heat == null ? o.guess : null; this.draw(); }
+    else if (what === "say" || what === "unsay") { const { method, heat } = what === "say" ? o : { method: null, heat: null }; this.close(); if (method !== c.method || heat !== c.heat) this.ask("change", { probe: id, method, heat }, pressed(method ? `${t(`method.${method}`)}${heat == null ? "" : `, ${goal(heat)}`}` : t("method.none"))); }
     else if (what === "who") { o.phones = o.phones.includes(id) ? o.phones.filter((x) => x !== id) : [...o.phones, id]; this.draw(); }
     else if (what === "set" || what === "free") { const { at, phones, plate, thick } = o, out = plate ? whole1(at - Math.min(MOST, c.rise)) : at; this.close(); this.ask("change", { probe: id, ...(what === "free" ? { alert: null } : plate ? { plate: at } : { alert: at }), phones, ...(this.food(c.food).cut ? { thick } : {}) }, pressed(what === "set" ? plate && phones.length ? t("on_plate", { goal: goal(at) }) : t(phones.length ? "rings_at.said" : "target.mute", { goal: goal(out) }) : t("no_target"))); }
     else if (what === "out") { this.pulled = Date.now(); this.ask("out", { probe: id }, pressed(t("out_at", { clock: clock(this.time()) }))); }
@@ -672,6 +698,8 @@ class ChefiqPage extends manage(HTMLElement) {
     else if (what === "all") { this.all = true; this.draw(); }
     else this.manage(what, id, on, p);
   }
+  // What the page suggests for a way to cook, in Celsius in whole tens. What this food had there the last time comes first
+  guess(method) { const span = this.menu.methods?.[method], food = this.cooks[this.open?.id]?.food; if (!span) return null; return this.past.find((x) => x.food === food && x.method === method && x.heat != null)?.heat ?? inside(inCelsius() ? 10 * Math.round(shown(span[2]) / 10) : span[2]); }
   // The panel for the target. It begins with the target there is, or the one of the last time
   aim(id, dish = this.cooks[id].food) {
     const c = this.cooks[id], f = this.food(dish), p = this.probes.find((x) => x.key === id), [low, high] = f.span, set = c?.plate ?? c?.alert, fits = c?.food === dish && set >= low && set <= high, plate = f.rise != null && (!fits || c.plate != null);

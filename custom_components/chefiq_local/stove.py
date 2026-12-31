@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from . import alerts, phones, probes, station
 from .const import DOCS, DOMAIN, PAGES, PROBE, SEEKERS, STATION, TITLE
-from .foods import menu
+from .foods import METHODS, menu
 from .forecast import carryover, forecast
 from .kitchen import Kitchen, Refused, key_of
 from .panel import Panel
@@ -268,7 +268,7 @@ class Stove:
         """Everything that a page has to know, when it opens or when something of it was set."""
         for page in [only] if only else list(self.hass.data[PAGES]):
             chosen = self.kitchen.phones
-            page.tell({"type": "menu", "foods": menu(), "phones": [{"key": key, "name": name} for key, name in chosen.items()], "mine": phones.mine(self.hass, chosen, page.user),
+            page.tell({"type": "menu", "foods": menu(), "methods": METHODS, "phones": [{"key": key, "name": name} for key, name in chosen.items()], "mine": phones.mine(self.hass, chosen, page.user),
                        "units": "C" if self.kitchen.celsius else "F", "manage": page.user.is_admin, "version": self.version, "page": self.panel.path, "title": self.title,
                        "sidebar": self.entry.options.get("sidebar", True), "auto": self.kitchen.auto})
             page.tell({"type": "past", "past": self.kitchen.past})

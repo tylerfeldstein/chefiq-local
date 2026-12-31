@@ -98,6 +98,27 @@ so hold it beside the meat and tap what you see, below the names on the target:
 It helps in the first half of a cook, when the readings can't show yet how thick the piece is. Later they show it by themselves.
 A roast or a bird isn't asked about: the notches can't measure it, and there's more than enough time to find out.
 
+## How you're cooking it
+
+Below the facts of a cook is a line that asks **How are you cooking it?** You don't have to answer. Tap it and choose:
+
+<img src="images/cook/method.webp" width="320" alt="The panel How are you cooking it, with Oven, Air fryer, Smoker, Grill, Pan and Other. Air fryer is chosen, and below it stands Set to 400 degrees with a slider.">
+
+| Choose | And say, if you know it | What it's good for |
+|---|---|---|
+| **Oven**, **Air fryer** | What it's set to | The probe measures the air right beside the food, which is cooler than the rest. With the real number, the rise after it comes out is closer, most of all in an air fryer. |
+| **Smoker** | What the smoker or its own thermometer says | The same. On low heat it changes little. |
+| **Grill** | What the thermometer in the lid says | The page finds out whether the food gets its heat from the air or from the fire below it. |
+| **Pan** | Nothing | The probe can't feel the pan. The page stops looking at the air. |
+| **Other** | Nothing | A pot, a slow cooker, an open fire. The page uses the readings alone, as if you hadn't said anything. |
+
+If you don't know the temperature, select **I don't know the temperature**. An oven that's 50 °F off what it says still gives a better
+forecast than no number.
+
+The first answer counts from the beginning of the cook. If you turn the heat up or down later, or move the food from the smoker to the
+oven, change it there: it counts from then on, and the curve gets a note. Within two minutes it only corrects the one before. The next
+time you cook the same food, the panel begins with what you chose the last time.
+
 ## The temperatures it suggests
 
 The names on the scale are what most cooks mean by them. They are marks on a scale and never ring by themselves. You can set any

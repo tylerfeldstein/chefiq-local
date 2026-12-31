@@ -190,7 +190,7 @@ class Room:
         return "notadmin" not in self.query
 
     def all(self, to=None):
-        self.tell({"type": "menu", "foods": foods.menu(), "phones": [{"key": k, "name": n} for k, n in self.k.phones.items()], "mine": "a" if "a" in self.phones else None, "units": self.query.get("units", "F"), "manage": self.admin,
+        self.tell({"type": "menu", "foods": foods.menu(), "methods": foods.METHODS, "phones": [{"key": k, "name": n} for k, n in self.k.phones.items()], "mine": "a" if "a" in self.phones else None, "units": self.query.get("units", "F"), "manage": self.admin,
                    "version": self.version, "page": "cook", "title": self.title, "sidebar": self.sidebar, "auto": self.k.auto}, to)
         self.tell({"type": "past", "past": self.k.past}, to)
         for key in self.k.probes:
@@ -346,9 +346,9 @@ class Room:
     def cook(self, what, m, now):
         k, key = self.k, m["probe"]
         if what == "start":
-            k.start(key, m["food"], m.get("alert"), m.get("phones", []), "Alex", now, m.get("plate"), m.get("thick"))
+            k.start(key, m["food"], m.get("alert"), m.get("phones", []), "Alex", now, m.get("plate"), m.get("thick"), m.get("method"), m.get("heat"))
         elif what == "change":
-            k.change(key, **{w: m[w] for w in ("food", "alert", "plate", "phones", "thick") if w in m})
+            k.change(key, now, **{w: m[w] for w in ("food", "alert", "plate", "phones", "thick", "method", "heat") if w in m})
         elif what == "out":
             k.out(key, now)
             if key in self.sims:

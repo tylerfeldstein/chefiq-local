@@ -56,6 +56,7 @@ A cook in `now.cooks`:
 | `alert`, `phones` | The temperature at which it rings, and the phones that ring |
 | `plate`, `rise` | The temperature wanted after resting, or `null` if `alert` was chosen itself. `rise` is how far the food is expected to go on rising once it is out. While it cooks, `alert` follows from the two. |
 | `thick` | How thick it is in cm, if somebody said so, otherwise `null` |
+| `method`, `heat` | How it is cooked now: `oven`, `air-fryer`, `smoker`, `grill`, `pan` or `else`, and how hot the air is there in °F. `null` if nobody said so. A cook in `past` has them too. |
 | `auto`, `waits` | Whether it started by itself and nobody has said what it is, and whether it was named before it went into the heat |
 | `out`, `pulled`, `peak`, `bare`, `by_itself` | When it came out, at what temperature, the highest since, since when the probe is out of the food, and whether nobody pressed it |
 | `forecast` | `null`, or `{at, early, likely, late, rough, curve: [[moment, middle, low, high]], rest: {low, likely, high, after}}` |
@@ -86,8 +87,8 @@ For everybody. The answer is `{press: number}`, which `undo` takes for 60 second
 
 | Command | Fields | Refusals |
 |---|---|---|
-| `start` | `probe`, `food`, `alert` or `plate`, `phones`, `thick` (cm, or `null`). A cook that started by itself gets the food. | `no_probe`, `busy`, `no_food` |
-| `change` | `probe`, and what changes of `food`, `alert` or `plate`, `phones`, `thick` | `over`, `no_food` |
+| `start` | `probe`, `food`, `alert` or `plate`, `phones`, `thick` (cm, or `null`), `method`, `heat` (140 to 700 °F, or `null`). A cook that started by itself gets the food. | `no_probe`, `busy`, `no_food` |
+| `change` | `probe`, and what changes of `food`, `alert` or `plate`, `phones`, `thick`, `method`, `heat` | `over`, `no_food` |
 | `out`, `back`, `end` | `probe` | `over` |
 | `undo` | `probe`, `press` | `changed`, `too_late` |
 | `mark` | `probe`, `kind`, `text` | `over` |
